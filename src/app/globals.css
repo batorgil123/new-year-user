@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/* Nulshock — гарчгийн онцгой фонт (public/fonts/nulshock.otf) */
+@font-face {
+  font-family: "Nulshock";
+  src: url("/fonts/nulshock.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Бүх төсөл нэг фонт — гарчгийн var ч Inter рүү заана */
+:root {
+  --font-grotesk: var(--font-inter);
+}
+
+.font-family-nulshock {
+  font-family: "Nulshock", var(--font-inter), Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #05040f;
+  color: #f1f1fa;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+@keyframes dgFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes dgPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes dgPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dgSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dgscroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Доод навигацийн товч — дарах үед жижгэрч "дарсан" мэдрэмж өгнө */
+.navbtn {
+  transition:
+    transform 0.12s ease,
+    opacity 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.navbtn:active {
+  transform: scale(0.85);
+  opacity: 0.7;
+}
+
+html, body { overflow-x: clip; }
