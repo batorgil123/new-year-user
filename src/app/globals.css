@@ -9,9 +9,28 @@
   font-display: swap;
 }
 
-/* Бүх төсөл нэг фонт — гарчгийн var ч Inter рүү заана */
+/* MCSTechNight Show гарчгийн фонт. Лицензтэй woff2 файлууд public/fonts/-д ирмэгц
+   url("/fonts/<файл>.woff2") format("woff2")-г src-ийн эхэнд нэмнэ. Одоогоор файл байхгүй
+   тул зөвхөн local(): сүлжээний хүсэлт, 404 үүсгэхгүй. */
+@font-face {
+  font-family: "Sharp Sans Display No. 1";
+  src: local("Sharp Sans Display No. 1 Bold"), local("SharpSansDispNo1-Bold");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sharp Sans Display No. 1";
+  src: local("Sharp Sans Display No. 1 Extrabold"), local("SharpSansDispNo1-Extrabold");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Хуучин компонентуудын --font-inter/--font-grotesk нь Manrope руу заана */
 :root {
-  --font-grotesk: var(--font-inter);
+  --font-inter: var(--font-body);
+  --font-grotesk: var(--font-body);
 }
 
 .font-family-nulshock {
@@ -29,9 +48,9 @@ body {
 }
 
 body {
-  background: #05040f;
-  color: #f1f1fa;
-  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+  background: #0d1a3d;
+  color: #fff1d6;
+  font-family: var(--font-body), Arial, Helvetica, sans-serif;
 }
 
 @keyframes dgFloat {
