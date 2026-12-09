@@ -1,21 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-// Бүх төсөл нэг фонт — Inter (--font-grotesk нь globals.css-д Inter рүү заадаг)
-const inter = Inter({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-inter",
+// Гарчиг, тоо, товч: "Sharp Sans Display No. 1" (globals.css) → Plus Jakarta Sans → Manrope
+// Plus Jakarta Sans-д үндсэн кирилл байхгүй тул зөвхөн латин; монгол үсэг Manrope-оор нэг мөр харагдана
+const manrope = Manrope({
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  weight: ["400", "600", "800"],
+  variable: "--font-body",
+  display: "swap",
+});
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["600", "700", "800"],
+  variable: "--font-jakarta",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Winter Galaxy · TechPack 5 жилийн ой",
-  description: "TechPack Group-ийн 5 жилийн ой, шинэ жилийн оролцогчийн портал",
+  title: "MCSTechNight Show · Season 5",
+  description: "MCSTechNight Show, Season 5 by TechPack: шинэ жилийн шоуны апп",
+  appleWebApp: { capable: true, title: "MCSTechNight", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#05040f",
+  themeColor: "#0d1a3d",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -28,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="mn" className={`${inter.variable} h-full antialiased`}>
+    <html lang="mn" className={`${manrope.variable} ${jakarta.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

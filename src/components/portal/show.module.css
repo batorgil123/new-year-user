@@ -1,0 +1,512 @@
+/* MCSTechNight Show — тайзны элементүүд. Өнгө/фонтын токенууд winter.module.css-ийн .app-аас ирнэ. */
+
+/* ---------- Сар ---------- */
+.moon {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 34%, rgba(120, 116, 104, 0.28) 0 7%, transparent 7.5%),
+    radial-gradient(circle at 62% 26%, rgba(120, 116, 104, 0.22) 0 5%, transparent 5.5%),
+    radial-gradient(circle at 70% 62%, rgba(120, 116, 104, 0.25) 0 10%, transparent 10.5%),
+    radial-gradient(circle at 40% 70%, rgba(120, 116, 104, 0.18) 0 6%, transparent 6.5%),
+    radial-gradient(circle at 22% 56%, rgba(120, 116, 104, 0.14) 0 4%, transparent 4.5%),
+    radial-gradient(circle at 54% 46%, rgba(120, 116, 104, 0.12) 0 14%, transparent 14.5%),
+    radial-gradient(circle at 35% 30%, #f6f2e6, #d9d3c3 62%, #b9b3a3);
+  box-shadow: 0 0 40px rgba(255, 241, 214, 0.35), 0 0 120px rgba(255, 241, 214, 0.18);
+}
+
+/* ---------- Гэрэлтэй гарчиг (band sign) ---------- */
+.lit {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 18px 10px;
+  border-radius: 16px;
+  background: linear-gradient(#0d1a3d, #12224d);
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    inset 0 0 18px rgba(232, 181, 74, 0.25),
+    0 0 18px rgba(232, 181, 74, 0.45),
+    0 10px 30px rgba(0, 0, 0, 0.45);
+  color: var(--warm);
+  text-align: center;
+}
+
+.litMain {
+  font-family: var(--display);
+  font-size: clamp(30px, 10vw, 48px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-shadow: 0 0 2px #fff, 0 0 10px rgba(255, 241, 214, 0.85), 0 0 22px rgba(232, 181, 74, 0.75);
+  white-space: nowrap;
+}
+
+.litMain em {
+  display: block;
+  color: var(--gold);
+  font-size: 0.78em;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lit[data-size="sm"] .litMain em {
+  display: inline;
+  font-size: 1em;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.litSub {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.litBadge {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--sky-0);
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.lit[data-size="sm"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 14px;
+  border-radius: 12px;
+}
+
+.lit[data-size="sm"] .litMain {
+  font-size: 18px;
+  text-shadow: 0 0 8px rgba(255, 241, 214, 0.7), 0 0 16px rgba(232, 181, 74, 0.6);
+}
+
+.lit[data-size="lg"] {
+  padding: 16px 22px 14px;
+}
+
+/* ---------- ON AIR / APPLAUSE ---------- */
+.onAir {
+  display: inline-grid;
+  justify-self: center;
+  place-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #d9cdb4;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  box-shadow: inset 0 0 0 2px rgba(255, 241, 214, 0.2);
+}
+
+.onAir[data-live] {
+  background: var(--red);
+  color: var(--warm);
+  box-shadow: inset 0 0 0 2px rgba(255, 241, 214, 0.5), 0 0 14px rgba(200, 50, 60, 0.9), 0 0 32px rgba(200, 50, 60, 0.55);
+  animation: onAirPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes onAirPulse {
+  50% {
+    box-shadow: inset 0 0 0 2px rgba(255, 241, 214, 0.5), 0 0 6px rgba(200, 50, 60, 0.6), 0 0 14px rgba(200, 50, 60, 0.3);
+  }
+}
+
+.applause {
+  justify-self: center;
+  padding: 6px 18px;
+  border-radius: 10px;
+  background: var(--sky-0);
+  color: var(--warm);
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 22px rgba(232, 181, 74, 0.7);
+  text-shadow: 0 0 10px rgba(255, 241, 214, 0.9), 0 0 20px rgba(232, 181, 74, 0.8);
+  animation: applauseFlash 0.5s steps(1) 5;
+}
+
+@keyframes applauseFlash {
+  50% {
+    color: #6d6450;
+    text-shadow: none;
+    box-shadow: inset 0 0 0 2px #6d6450;
+  }
+}
+
+/* ---------- Хөшиг шилжилт (< 600ms) ---------- */
+.curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.curtain i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 51%;
+  background: var(--drape);
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+  transform: translateX(-102%);
+  animation: curtainL 0.56s cubic-bezier(0.6, 0, 0.3, 1);
+}
+
+.curtain i:last-child {
+  right: 0;
+  transform: translateX(102%);
+  animation-name: curtainR;
+}
+
+.curtain i::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 4px, #c9773a 4px 8px);
+}
+
+@keyframes curtainL {
+  0% { transform: translateX(-102%); }
+  45%,
+  55% { transform: translateX(0); }
+  100% { transform: translateX(-102%); }
+}
+
+@keyframes curtainR {
+  0% { transform: translateX(102%); }
+  45%,
+  55% { transform: translateX(0); }
+  100% { transform: translateX(102%); }
+}
+
+/* Сегмент нээгдэхэд гэрлийн зурвас гүйнэ */
+.sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sweep::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 241, 214, 0.16) 45%, rgba(232, 181, 74, 0.2) 50%, transparent);
+  transform: skewX(-12deg);
+  animation: sweep 1s 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes sweep {
+  to {
+    left: 120%;
+  }
+}
+
+/* ---------- Нүүрний тайз ---------- */
+.frame {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.gridL,
+.gridR {
+  position: absolute;
+  top: 0;
+  bottom: var(--tabs-h);
+  width: 12px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35) 1px, transparent 1px) 0 0 / 6px 6px,
+    linear-gradient(rgba(0, 0, 0, 0.35) 1px, transparent 1px) 0 0 / 6px 6px,
+    linear-gradient(90deg, var(--walnut-d), var(--walnut-l));
+  box-shadow: inset -2px 0 0 rgba(232, 181, 74, 0.45), 4px 0 14px rgba(0, 0, 0, 0.35);
+}
+
+.gridL {
+  left: 0;
+}
+
+.gridR {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.stageEdge {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: calc(var(--tabs-h) - 6px);
+  height: 30px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background:
+    repeating-linear-gradient(rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 7px),
+    linear-gradient(var(--walnut-l), var(--walnut-d) 60%, #7d4120);
+  box-shadow: inset 0 2px 0 rgba(232, 181, 74, 0.8), 0 -6px 24px rgba(232, 181, 74, 0.25);
+}
+
+.spotL,
+.spotR {
+  position: absolute;
+  top: -10%;
+  width: 70%;
+  height: 90%;
+  background: linear-gradient(rgba(255, 241, 214, 0.16), rgba(255, 241, 214, 0));
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  mix-blend-mode: screen;
+  opacity: 0.8;
+}
+
+.spotL {
+  left: -18%;
+  transform: rotate(-18deg);
+  transform-origin: 50% 0;
+}
+
+.spotR {
+  right: -18%;
+  transform: rotate(18deg);
+  transform-origin: 50% 0;
+}
+
+/* ---------- Нээлтийн дэлгэц ---------- */
+.splash {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.drapeL,
+.drapeR {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 51%;
+  background: var(--drape);
+  transition: transform 0.5s 0.08s cubic-bezier(0.6, 0, 0.3, 1);
+}
+
+.drapeL {
+  left: 0;
+  box-shadow: inset -30px 0 40px rgba(0, 0, 0, 0.35);
+}
+
+.drapeR {
+  right: 0;
+  box-shadow: inset 30px 0 40px rgba(0, 0, 0, 0.35);
+}
+
+.splash::before {
+  /* Төвийн прожектор */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 241, 214, 0.16), transparent 70%);
+  pointer-events: none;
+}
+
+.valance {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: calc(28px + env(safe-area-inset-top));
+  background:
+    radial-gradient(ellipse at 50% 100%, transparent 62%, rgba(0, 0, 0, 0.35) 63%) 0 100% / 48px 16px repeat-x,
+    linear-gradient(#0a1430, #1d3570);
+  box-shadow: 0 3px 0 var(--gold), 0 8px 18px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.3s;
+}
+
+.splashBody {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: calc(48px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  transition: opacity 0.16s ease, transform 0.3s ease;
+}
+
+.splashMoon {
+  width: min(70vw, 52vh, 340px);
+  margin-bottom: calc(min(70vw, 52vh, 340px) * -0.28);
+  animation: moonFloat 6s ease-in-out infinite;
+}
+
+@keyframes moonFloat {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.splashBody .lit {
+  position: relative;
+  z-index: 1;
+}
+
+.showBtn {
+  position: relative;
+  z-index: 2;
+  min-height: 52px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--sky-0);
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 0 0 3px rgba(255, 241, 214, 0.35), 0 0 26px rgba(232, 181, 74, 0.65);
+  cursor: pointer;
+}
+
+.showBtn:focus-visible {
+  outline: 3px solid var(--warm);
+  outline-offset: 3px;
+}
+
+.splash[data-open] .splashBody {
+  opacity: 0;
+  transform: scale(1.04);
+}
+
+.splash[data-open] .drapeL {
+  transform: translateX(-102%);
+}
+
+.splash[data-open] .drapeR {
+  transform: translateX(102%);
+}
+
+.splash[data-open] .valance {
+  opacity: 0;
+}
+
+.splash[data-open] {
+  pointer-events: none;
+  animation: splashOut 0.6s linear forwards;
+}
+
+@keyframes splashOut {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Тоноглол ---------- */
+.props {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  width: min(100%, 380px);
+  height: 92px;
+}
+
+.props svg {
+  height: 100%;
+  width: auto;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4));
+}
+
+.propClap {
+  height: 70px !important;
+  transform: rotate(-10deg);
+}
+
+.propPop {
+  height: 84px !important;
+  transform: rotate(6deg);
+}
+
+.propTrophy {
+  height: 92px !important;
+}
+
+.propMic {
+  height: 86px !important;
+  transform: rotate(-6deg);
+}
+
+/* ---------- Хөдөлгөөн багасгах: хөшиг → fade ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .curtain {
+    background: var(--sky-0);
+    animation: fadeThrough 0.4s ease forwards !important;
+  }
+
+  .curtain i,
+  .sweep {
+    display: none;
+  }
+
+  .drapeL,
+  .drapeR,
+  .splashBody,
+  .valance {
+    transition: none !important;
+  }
+
+  .splash[data-open] {
+    animation: splashFade 0.35s ease forwards !important;
+  }
+
+  .splash[data-open] .splashBody,
+  .splash[data-open] .valance {
+    opacity: 1;
+    transform: none;
+  }
+
+  .splash[data-open] .drapeL,
+  .splash[data-open] .drapeR {
+    transform: none;
+  }
+}
+
+@keyframes fadeThrough {
+  0% { opacity: 0; }
+  45%,
+  55% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes splashFade {
+  to {
+    opacity: 0;
+  }
+}
