@@ -1,0 +1,112 @@
+/* Санах ой cards. Tokens (--gold, --warm, --sky-0, --walnut-l …) come from the app shell. */
+.game {
+  display: grid;
+  gap: 10px;
+}
+
+.grid {
+  display: grid;
+  gap: 8px;
+}
+
+.grid[data-small] {
+  gap: 5px;
+  width: min(100%, 240px);
+  margin-inline: auto;
+}
+
+.card {
+  aspect-ratio: 1 / 1.08;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  perspective: 600px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.card:disabled {
+  cursor: default;
+}
+
+.card:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.32s ease;
+}
+
+.card[data-up] .inner {
+  transform: rotateY(180deg);
+}
+
+.back,
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  backface-visibility: hidden;
+}
+
+/* Face down: walnut like the stage sign, with a gold snowflake */
+.back {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 3px, transparent 3px 9px),
+    linear-gradient(160deg, #b0683e, #7c4426);
+  box-shadow: inset 0 0 0 2px rgba(232, 181, 74, 0.75), 0 3px 0 rgba(5, 10, 26, 0.5);
+  color: var(--gold);
+}
+
+.card[data-pending] .back {
+  filter: brightness(1.25);
+}
+
+/* Face up: night sky, so the voxel icons read like lit windows */
+.face {
+  transform: rotateY(180deg);
+  background: radial-gradient(circle at 50% 35%, #26335a, #1a2338 70%);
+  box-shadow: inset 0 0 0 2px rgba(255, 241, 214, 0.35);
+}
+
+.card[data-matched] .face {
+  box-shadow: inset 0 0 0 2px #78d282, 0 0 12px rgba(120, 210, 130, 0.35);
+}
+
+.note {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--muted);
+}
+
+.note strong {
+  color: var(--gold);
+  font: 700 18px var(--display);
+  white-space: nowrap;
+}
+
+.example {
+  display: grid;
+  grid-template-columns: repeat(2, 64px);
+  gap: 8px;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner {
+    transition: none;
+  }
+}

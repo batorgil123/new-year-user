@@ -70,11 +70,13 @@ export default function DigitalGalaxy({
   const nameRef = useRef<HTMLInputElement | null>(null);
   const editingRef = useRef(false);
   // Сүүлд өгөгдөл татсан цаг — сервер render дээр амжилттай татсан бол шинэ гэж үзнэ
-  const lastFetchRef = useRef(
-    initialRankTeams.length > 0 || initialProgram.days.length > 0
-      ? Date.now()
-      : 0,
-  );
+  const lastFetchRef = useRef(0);
+  const serverFetched =
+    initialRankTeams.length > 0 || initialProgram.days.length > 0;
+  // Render-ээс гадна цаг авна (render цэвэр байх ёстой); доорх татах effect-ээс өмнө ажиллана
+  useEffect(() => {
+    if (serverFetched) lastFetchRef.current = Date.now();
+  }, [serverFetched]);
 
   useEffect(() => {
     editingRef.current = editingName;
