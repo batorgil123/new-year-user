@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import SessionProvider from "@/components/portal/SessionProvider";
 import "./globals.css";
 
 // Гарчиг, тоо, товч: "Sharp Sans Display No. 1" (globals.css) → Plus Jakarta Sans → Manrope
@@ -38,7 +39,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="mn" className={`${manrope.variable} ${jakarta.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full"><SessionProvider>{children}</SessionProvider></body>
     </html>
   );
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { devChangeEvent, fetchReveal, type Reveal as RevealState, type RevealId } from "@/lib/games";
 import { mn } from "@/locales/mn";
 import { BigCountdown, useCountdown } from "./Countdown";
-import styles from "./winter.module.css";
+import styles from "./new-year.module.css";
 
 const t = mn.reveal;
 const seenKey = (id: RevealId) => `mcstnRevealSeen:${id}`;

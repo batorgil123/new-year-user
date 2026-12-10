@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { PortalSession } from "@/lib/portal-data";
+import type { PortalSession } from "@/lib/session";
 import { ornamentStyle } from "../ornaments";
 import type { Ornament } from "../types";
 import { useTree } from "../useTree";
@@ -18,7 +18,7 @@ export default function MyTree({ session, onVisit }: { session: PortalSession; o
   const [copied, setCopied] = useState(false);
 
   async function copyLink() {
-    await navigator.clipboard.writeText(`${window.location.origin}/?tree=${encodeURIComponent(session.user.id)}`);
+    await navigator.clipboard.writeText(`${window.location.origin}/tree/${encodeURIComponent(session.user.id)}`);
     setCopied(true);
   }
 

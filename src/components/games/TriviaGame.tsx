@@ -8,7 +8,7 @@ import {
   type TriviaAnswered, type TriviaState,
 } from "@/lib/games";
 import { dateLabel, mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import styles from "./games.module.css";
 
 const t = mn.trivia;

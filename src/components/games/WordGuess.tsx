@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LetterMark, MiniState, WordGuessData, WordGuessProgress } from "@/lib/games";
 import { mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import styles from "./wordguess.module.css";
 
 const t = mn.wordguess;

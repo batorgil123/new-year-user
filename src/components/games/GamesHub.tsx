@@ -3,7 +3,7 @@
 import { useRef, type KeyboardEvent } from "react";
 import PixelIcon from "@/components/city/PixelIcon";
 import { mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import GameDayCard from "./GameDayCard";
 import Leaderboard from "./Leaderboard";
 import styles from "./games.module.css";

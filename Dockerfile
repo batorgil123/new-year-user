@@ -1,5 +1,5 @@
 # Next.js standalone production image — AWS ECR/App Runner/ECS-д зориулав
-# Build: docker build --build-arg NEXT_PUBLIC_API_URL=https://<backend>/api -t summer-event-app .
+# Build: docker build --build-arg NEXT_PUBLIC_API_URL=https://<backend>/api -t new-year-app .
 FROM node:22-alpine AS base
 RUN corepack enable
 

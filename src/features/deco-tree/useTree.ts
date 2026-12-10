@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PortalSession } from "@/lib/portal-data";
+import type { PortalSession } from "@/lib/session";
 import { errorMessage, fetchTree } from "./api";
 import type { Tree } from "./types";
 

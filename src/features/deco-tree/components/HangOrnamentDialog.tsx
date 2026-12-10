@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { PortalSession } from "@/lib/portal-data";
+import type { PortalSession } from "@/lib/session";
 import { errorMessage, hangOrnament } from "../api";
 import { MESSAGE_MAX, ornamentKinds } from "../ornaments";
 import type { Ornament, OrnamentKind } from "../types";

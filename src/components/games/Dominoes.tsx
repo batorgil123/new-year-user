@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, PointerEvent as ReactPointerEvent, Ref } from "react";
 import type { DominoPlacement, DominoPuzzle, DominoRule } from "@/lib/games";
 import { mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import styles from "./dominoes.module.css";
 
 const t = mn.dominoes;

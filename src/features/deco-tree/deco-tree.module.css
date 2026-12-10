@@ -1,5 +1,5 @@
 /* Deco My Tree — порталын "Гацуур" screen дотор харагдана.
-   Өнгө/фонтын токенууд (--warm, --gold, --sky-0, --display …) winter.module.css-ийн .app-аас ирнэ. */
+   Өнгө/фонтын токенууд (--warm, --gold, --sky-0, --display …) new-year.module.css-ийн .app-аас ирнэ. */
 
 .heading { display: grid; gap: 2px; text-align: center; }
 .heading h2 { font-family: var(--display); font-size: 24px; font-weight: 800; color: var(--warm); }

@@ -9,7 +9,7 @@ import {
   type MemoryData, type MemoryProgress, type SpotDiffData, type SpotDiffProgress, type WordGuessData, type WordGuessProgress,
 } from "@/lib/games";
 import { gameNames, mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import Connections, { GroupBar, Mistakes } from "./Connections";
 import Dominoes, { DominoBoard } from "./Dominoes";
 import Memory, { MemoryBoard, MemoryExample } from "./Memory";

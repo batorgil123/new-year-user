@@ -81,7 +81,7 @@ export function setDevAnswer(on: boolean) {
   refreshGames();
 }
 
-/** DEV: see the agenda and team screens before their reveal date (the server checks DEV_MODE). */
+/** DEV: see the agenda and table screens before their reveal date (the server checks DEV_MODE). */
 export function getDevReveal(): boolean {
   if (!devAllowed) return false;
   try { return sessionStorage.getItem(devRevealKey) === "1"; } catch { return false; }
@@ -287,14 +287,15 @@ const grouped = new Intl.NumberFormat("en-US");
 /** 1,240 */
 export const formatNumber = (n: number) => grouped.format(n);
 
-// ---- Agenda and team: locked until their reveal date (server: config/reveals.ts) ----
-export type RevealId = "agenda" | "team";
+// ---- Agenda and table: locked until their reveal date (server: config/reveals.ts) ----
+export type RevealId = "agenda" | "table";
 export type AgendaContent = {
   sample: boolean;
   program: { time: string; title: string }[];
   games: { icon: string; title: string; text: string }[];
 };
-export type TeamContent = { sample: boolean; name: string; members: string[]; table: number | null; gameTime: string };
+/** Баг гэж байхгүй: нэг ширээнд суусан хүмүүс нэг групп */
+export type TableContent = { sample: boolean; table: number | null; members: string[]; gameTime: string };
 export type Reveal<C> = { id: RevealId; revealAt: string } & ({ open: false } | { open: true; content: C });
 export const fetchReveal = <C>(token: string, id: RevealId) => gamesFetch<Reveal<C>>(`/winter/reveal/${id}`, token);
 

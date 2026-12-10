@@ -40,17 +40,17 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 ```bash
 docker build \
   --build-arg NEXT_PUBLIC_API_URL=https://<backend-domain>/api \
-  -t summer-event-app .
+  -t new-year-app .
 ```
 
 ### 2. ECR рүү push хийх
 
 ```bash
-aws ecr create-repository --repository-name summer-event-app
+aws ecr create-repository --repository-name new-year-app
 aws ecr get-login-password --region <region> \
   | docker login --username AWS --password-stdin <account-id>.dkr.ecr.<region>.amazonaws.com
-docker tag summer-event-app:latest <account-id>.dkr.ecr.<region>.amazonaws.com/summer-event-app:latest
-docker push <account-id>.dkr.ecr.<region>.amazonaws.com/summer-event-app:latest
+docker tag new-year-app:latest <account-id>.dkr.ecr.<region>.amazonaws.com/new-year-app:latest
+docker push <account-id>.dkr.ecr.<region>.amazonaws.com/new-year-app:latest
 ```
 
 > Apple Silicon дээр build хийж байгаа бол `docker build --platform linux/amd64 ...` гэж заана (AWS-ийн x86 instance-д зориулж).
@@ -64,10 +64,26 @@ Container port: **3000**. API хаяг өөрчлөгдвөл image-ээ шин�
 
 Мөн backend-ийн `CORS_ORIGINS`-д энэ app-ийн deploy домэйнийг нэмэхээ мартуузай.
 
-## Winter Galaxy
+## Шинэ жилийн апп: route-ууд
 
-Портал одоо TechPack-ийн 5 жилийн ой, шинэ жилийн нүүр, гацуур, хөтөч болон шинэ багийг харуулна. Frontend болон NestJS backend-ийг хамт шинэчилнэ. Одоогийн MongoDB, имэйл нэвтрэлт, `NEXT_PUBLIC_API_URL` тохиргоог ашиглана.
+Next.js App Router, хуудас бүр өөрийн URL-тэй. `src/app/(city)/layout.tsx` (CityShell) хот, тоолол, табуудыг route хооронд хадгална; session нь root layout-ийн `SessionProvider`-т.
 
-- Ажилд орсон огноо, баг, жилийн онцлох мөчүүдийг админы bearer токентой `POST /api/winter/profile` endpoint-оор ажилтны имэйлээр бүртгэнэ. Жишээ payload: `{"email":"employee@example.com","hiredOn":"2024-05-20","team":"Aurora","highlights":["2026 · Төслийн нээлтэд оролцов"]}`. Талбар бүрийг дангаар нь шинэчилж болно.
-- Хөтөлбөр болон тоглоомын батлагдсан мэдээллийг `src/components/portal/WinterGalaxy.tsx` дахь «Баярын хөтөч» хэсэгт оруулна.
-- Асуултын хариулт Улаанбаатарын хуанлийн өдрөөр нэг удаа MongoDB-д хадгалагдана. Захидал 1–7 тэмдэгттэй хочоор нэвтэрсэн оролцогчдод харагдана. Туршилтын хөтөлбөр, багийн хуваарилалт, гацуурын хоёр хуудсыг жишээ гэж тэмдэглэсэн. Бодит баг оноогдмогц жишээ багийг орлоно.
+| Route | Хуудас |
+| --- | --- |
+| `/login` | Имэйл → нууц үг (шинэ бол үүсгэнэ). Нэвтрээгүй бол бусад route энд `?next=`-тэй шилжинэ |
+| `/` | Хот, барилгын карт, өнөөдрийн тоглоом |
+| `/countdown` | Showtime: Шинэ он хүртэлх тоолол |
+| `/tree`, `/tree/<ownerId>` | Гацуур (өөрийн / хуваалцсан) |
+| `/agenda` | Хөтөлбөр |
+| `/table` | Ширээ: нэг ширээнд суух хүмүүс (баг гэж байхгүй) |
+| `/recap` | Previously on: таван улирлын тойм |
+| `/games`, `/games/leaderboard`, `/games/<төрөл>` | Тоглоом, онооны самбар, тоглох (trivia, dominoes, connections, wordguess, memory, spotdiff) |
+| `/organizer` | Зохион байгуулагч |
+| `/admin` | Зөвхөн админ: имэйлээр хайж нууц үг тохируулна |
+
+
+Портал одоо TechPack-ийн 5 жилийн ой, шинэ жилийн нүүр, гацуур, хөтөч болон ширээний хуваарийг харуулна. Frontend болон NestJS backend-ийг хамт шинэчилнэ. Одоогийн MongoDB, имэйл нэвтрэлт, `NEXT_PUBLIC_API_URL` тохиргоог ашиглана.
+
+- Ажилд орсон огноо, ширээний дугаар, жилийн онцлох мөчүүдийг админы bearer токентой `POST /api/winter/profile` endpoint-оор ажилтны имэйлээр бүртгэнэ. Жишээ payload: `{"email":"employee@example.com","hiredOn":"2024-05-20","table":5,"highlights":["2026 · Төслийн нээлтэд оролцов"]}`. Талбар бүрийг дангаар нь шинэчилж болно. Ижил `table`-тэй хүмүүс нэг ширээний хүмүүс болж харагдана.
+- Хөтөлбөр, ширээний мэдээллийг backend-ийн `src/winter/reveal-content.ts`-д оруулна (`/agenda`, `/table` хуудас).
+- Асуултын хариулт Улаанбаатарын хуанлийн өдрөөр нэг удаа MongoDB-д хадгалагдана. Захидал 1–7 тэмдэгттэй хочоор нэвтэрсэн оролцогчдод харагдана. Туршилтын хөтөлбөр, ширээний хуваарилалт, гацуурын хоёр хуудсыг жишээ гэж тэмдэглэсэн. Ширээний дугаар оноогдмогц жишээ ширээг орлоно.

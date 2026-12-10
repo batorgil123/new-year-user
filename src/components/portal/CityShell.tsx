@@ -1,0 +1,215 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
+import type { BuildingId } from "@/components/city/cityEngine";
+import PixelIcon from "@/components/city/PixelIcon";
+import { playFireworks } from "@/components/city/sound";
+import DevPanel from "@/components/games/DevPanel";
+import { mn } from "@/locales/mn";
+import { newYear, pad, showStart, splitTime, useCountdown } from "./Countdown";
+import { featureById, featureForPath, features, labels, safeNext, snowPaths } from "./routes";
+import { sessionKey, useSession } from "./SessionProvider";
+import { Curtain, LitTitle, Splash, StageFrame, Sweep } from "./ShowSet";
+import Snow from "./Snow";
+import styles from "./new-year.module.css";
+
+// Хотын бүрхүүл: (city) route group-ийн layout. Route солигдоход хот, тоолол, хөшиг,
+// табууд хэвээр үлдэж, зөвхөн доторх хуудас (children) солигдоно.
+
+const CityScene = dynamic(() => import("@/components/city/CityScene"), {
+  ssr: false,
+  loading: () => <div className={styles.cityLoading} />,
+});
+
+const splashKey = "mcstnSplashSeen";
+
+type CityValue = {
+  /** Хотод тодорсон барилга: route-ийн барилга, нүүрэн дээр хэрэглэгчийн сонгосон */
+  selected: BuildingId | null;
+  select: (id: BuildingId | null) => void;
+  /** Хөшиг хааж байгаад өөр route руу шилжинэ */
+  go: (path: string) => void;
+  /** Барилгын сегментийг нээнэ (тухайн барилгын route) */
+  open: (id: BuildingId) => void;
+  /** Хот (нүүр) руу буцна; `id` өгвөл тэр барилгын карт нээлттэй үлдэнэ */
+  home: (id?: BuildingId | null) => void;
+  startMidnight: () => void;
+  /** Шинэ он хүртэлх секунд */
+  seconds: number | null;
+  /** Шоу эхлэх хүртэлх секунд */
+  party: number | null;
+  onAir: boolean;
+  /** 0 → 1: шөнө дунд ойртох тусам LED самбар бүдгэрнэ */
+  dusk: number;
+};
+
+const CityContext = createContext<CityValue | null>(null);
+
+export function useCity() {
+  const value = useContext(CityContext);
+  if (!value) throw new Error("useCity must be used inside <CityShell>");
+  return value;
+}
+
+function chipText(seconds: number | null) {
+  if (seconds === null) return <span>––:––</span>;
+  if (seconds === 0) return <span>{mn.show.started}</span>;
+  const [d, h, m, s] = splitTime(seconds);
+  // Нарийн дэлгэцэнд секундыг нууна — 360px-д багтана
+  return <span>{d}д {pad(h)}:{pad(m)}<span className={styles.chipSec}>:{pad(s)}</span></span>;
+}
+
+const underPath = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
+
+export default function CityShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { session, profile, ready, preview, logout } = useSession();
+  const [picked, setPicked] = useState<BuildingId | null>(null);
+  // Шоу шөнө болдог тул анхнаасаа шөнийн горим
+  const [night, setNight] = useState(true);
+  const [sound, setSound] = useState(false);
+  const [midnightKey, setMidnightKey] = useState(0);
+  const [splash, setSplash] = useState(true);
+  const [curtainKey, setCurtainKey] = useState(0);
+  const swapTimer = useRef(0);
+  const soundRef = useRef(sound);
+  const pathRef = useRef(pathname);
+  // Гарах үед /login руу шилжих хүртэл "нэвтрээгүй" redirect-ийг (`?next=`-тэй) алгасна
+  const leaving = useRef(false);
+  useEffect(() => { soundRef.current = sound; pathRef.current = pathname; });
+
+  const isLogin = pathname === "/login";
+  const isHome = pathname === "/";
+  // Сегментийн route дээр тэр барилга тодорно; нүүрэн дээр хэрэглэгчийн сонголт
+  const selected = featureForPath(pathname) ?? (isHome ? picked : null);
+
+  // Нэвтрэлт: нэвтрээгүй бол /login, нэвтэрсэн бол /login-оос гарна, админ зөвхөн /admin
+  useEffect(() => {
+    if (!ready) return;
+    if (isLogin) leaving.current = false;
+    if (profile?.admin) { router.replace("/admin"); return; }
+    if (profile && isLogin) {
+      router.replace(safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/");
+    } else if (!profile && !isLogin && !leaving.current) {
+      const here = `${window.location.pathname}${window.location.search}`;
+      router.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
+    }
+  }, [ready, profile, isLogin, router]);
+
+  // Splash нэг session-д нэг л удаа
+  useEffect(() => {
+    if (!ready) return;
+    let seen = false;
+    try { seen = !!sessionStorage.getItem(splashKey); } catch { /* sessionStorage хаалттай */ }
+    if (seen) void Promise.resolve().then(() => setSplash(false));
+  }, [ready]);
+
+  function endSplash() {
+    try { sessionStorage.setItem(splashKey, "1"); } catch { /* хадгалах боломжгүй */ }
+    setSplash(false);
+  }
+
+  // Хөшиг хаагдсан агшинд (≈250ms) route-ийг солино
+  const withCurtain = useCallback((swap: () => void) => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setCurtainKey((k) => k + 1);
+    window.clearTimeout(swapTimer.current);
+    swapTimer.current = window.setTimeout(swap, reduced ? 180 : 250);
+  }, []);
+
+  const go = useCallback((path: string) => withCurtain(() => router.push(path)), [withCurtain, router]);
+  const open = useCallback((id: BuildingId) => { setPicked(id); go(featureById[id].path); }, [go]);
+  const home = useCallback((id: BuildingId | null = null) => { setPicked(id); go("/"); }, [go]);
+
+  const startMidnight = useCallback(() => {
+    setNight(true); setPicked("tower");
+    setMidnightKey((k) => k + 1);
+    if (pathRef.current !== "/" && pathRef.current !== "/login") router.push("/");
+    if (soundRef.current) playFireworks();
+  }, [router]);
+  const seconds = useCountdown(newYear, startMidnight);
+  const party = useCountdown(showStart);
+  const dusk = seconds === null ? 0 : Math.min(1, Math.max(0, 1 - seconds / (6 * 3600)));
+  const onAir = seconds !== null && seconds > 0 && seconds < 86400;
+
+  function tabClick(id: BuildingId) {
+    // Нүүрэн дээр таб нь барилгыг тодруулна; бусад route-оос шууд сегмент рүү
+    if (isHome) { setPicked(id); return; }
+    if (pathname === featureById[id].path) return;
+    open(id);
+  }
+
+  function signOut() {
+    leaving.current = true;
+    logout();
+    router.replace("/login");
+  }
+
+  const signedIn = !!profile && !profile.admin;
+  const snow = !signedIn || snowPaths.some((p) => underPath(pathname, p));
+  // Нэвтрэлт шийдэгдэх хүртэл (эсвэл redirect хийж байх үед) хуудсыг харуулахгүй
+  const showPage = ready && (isLogin ? !profile : signedIn);
+
+  return <CityContext.Provider value={{ selected, select: setPicked, go, open, home, startMidnight, seconds, party, onAir, dusk }}>
+    <main className={styles.app} data-night={night || undefined}>
+      <div className={styles.sky} aria-hidden="true" />
+      <CityScene className={styles.city} selected={signedIn ? selected : null} night={night} midnightKey={midnightKey}
+        interactive={signedIn && isHome} newYear={newYear} labels={labels} onSelect={setPicked} />
+      {snow && <Snow />}
+      <StageFrame />
+      {!splash && <>
+        {signedIn && isHome && <div className={styles.titleRow}><LitTitle size="sm" /></div>}
+
+        <header className={styles.top}>
+          <div className={styles.chip} role="timer" aria-label={mn.show.countdown}>
+            <PixelIcon name="snow" size={18} />{chipText(party)}
+          </div>
+          <div className={styles.topRight}>
+            {signedIn && <>
+              <button className={styles.iconBtn} aria-pressed={night} aria-label={night ? "Өдрийн горим" : "Шөнийн горим"} onClick={() => setNight((n) => !n)}>
+                <PixelIcon name={night ? "sun" : "moon"} size={20} />
+              </button>
+              <button className={styles.iconBtn} aria-pressed={sound} aria-label={sound ? "Дууг хаах" : "Дууг нээх"} onClick={() => setSound((s) => !s)}>
+                <PixelIcon name={sound ? "soundOn" : "soundOff"} size={20} />
+              </button>
+              <button className={styles.iconBtn} aria-label="Гарах" onClick={signOut}><PixelIcon name="exit" size={20} /></button>
+            </>}
+          </div>
+        </header>
+
+        {showPage ? children : <p role="status" className={styles.status}>Уншиж байна…</p>}
+
+        {signedIn && !isLogin && <nav className={styles.tabs} aria-label="Баярын хот">
+          {features.map((f) => <button key={f.id} aria-current={selected === f.id || undefined} onClick={() => tabClick(f.id)}>
+            <PixelIcon name={f.icon} size={22} /><span>{f.tab}</span>
+          </button>)}
+        </nav>}
+        {signedIn && session && !preview && <DevPanel token={session.token} email={session.user.email} sessionKey={sessionKey} />}
+      </>}
+      {curtainKey > 0 && <Curtain key={curtainKey} />}
+      {splash && <Splash onDone={endSplash} />}
+    </main>
+  </CityContext.Provider>;
+}
+
+/** Бүтэн дэлгэцийн сегмент (тоолол, гацуур, хөтөлбөр, ширээ): толгой + буцах товч */
+export function ScreenFrame({ id, children }: { id: BuildingId; children: ReactNode }) {
+  const { home } = useCity();
+  const feature = featureById[id];
+  return <>
+    <div className={styles.screenBackdrop} aria-hidden="true" />
+    <Sweep key={id} />
+    <section className={styles.screen}>
+      <div className={styles.screenInner}>
+        <header className={styles.screenHead}>
+          <button className={styles.iconBtn} aria-label="Хот руу буцах" onClick={() => home(id)}><PixelIcon name="back" size={18} /></button>
+          <div><p className={styles.kicker}>{feature.place}</p><h1>{feature.title}</h1></div>
+        </header>
+        {children}
+      </div>
+    </section>
+  </>;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { PortalSession } from "@/lib/portal-data";
+import type { PortalSession } from "@/lib/session";
 import type { Ornament } from "../types";
 import { useTree } from "../useTree";
 import HangOrnamentDialog from "./HangOrnamentDialog";

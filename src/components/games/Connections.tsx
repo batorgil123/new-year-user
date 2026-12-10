@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ConnectionsData, ConnectionsGroup, ConnectionsProgress, MiniState } from "@/lib/games";
 import { mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import styles from "./connections.module.css";
 
 const t = mn.connections;

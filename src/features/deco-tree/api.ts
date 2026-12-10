@@ -1,5 +1,5 @@
 import { ApiError, apiGet, apiPost } from "@/lib/api";
-import type { PortalSession } from "@/lib/portal-data";
+import type { PortalSession } from "@/lib/session";
 import type { NewOrnament, Ornament, Person, Tree } from "./types";
 
 // Backend: new-year-backend/src/deco-tree

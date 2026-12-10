@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import PixelIcon from "@/components/city/PixelIcon";
 import { checkin, devChangeEvent, formatNumber, type GameDay } from "@/lib/games";
 import { dateLabel, gameNames, mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import styles from "./games.module.css";
 
 const t = mn.games;

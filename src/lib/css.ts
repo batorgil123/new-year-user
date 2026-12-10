@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 // Дизайны inline CSS string-ийг React style объект руу хөрвүүлнэ.
-// (Digital Galaxy дизайны утгуудыг яг хэвээр нь хадгалах зорилготой.)
+// (Дизайны утгуудыг яг хэвээр нь хадгалах зорилготой.)
 export function css(style: string): CSSProperties {
   const out: Record<string, string> = {};
   for (const decl of style.split(";")) {

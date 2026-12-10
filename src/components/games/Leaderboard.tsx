@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { boardStreamUrl, devChangeEvent, fetchBoard, formatNumber, type Board, type BoardRow } from "@/lib/games";
 import { mn } from "@/locales/mn";
-import portal from "@/components/portal/winter.module.css";
+import portal from "@/components/portal/new-year.module.css";
 import styles from "./games.module.css";
 
 const t = mn.board;

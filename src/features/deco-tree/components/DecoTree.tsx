@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { PortalSession } from "@/lib/portal-data";
+import type { PortalSession } from "@/lib/session";
 import MyTree from "./MyTree";
 import VisitTree from "./VisitTree";
 
@@ -11,7 +11,7 @@ export default function DecoTree({
   initialOwnerId = null,
 }: {
   session: PortalSession;
-  /** Хуваалцсан линкээр (`/?tree=<id>`) орсон бол тэр хүний мод */
+  /** Хуваалцсан линкээр (`/tree/<id>`) орсон бол тэр хүний мод */
   initialOwnerId?: string | null;
 }) {
   const [ownerId, setOwnerId] = useState<string | null>(initialOwnerId);

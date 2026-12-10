@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { nowMs } from "@/lib/games";
-import styles from "./winter.module.css";
+import styles from "./new-year.module.css";
 
 /** 24 Dec 2026, 17:00 Ulaanbaatar: the party */
 export const showStart = Date.parse("2026-12-24T17:00:00+08:00");

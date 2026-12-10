@@ -1,0 +1,50 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import PixelIcon from "@/components/city/PixelIcon";
+import GameDayCard from "@/components/games/GameDayCard";
+import { useCity } from "@/components/portal/CityShell";
+import { BigCountdown } from "@/components/portal/Countdown";
+import { noBreak, recapData, tenure } from "@/components/portal/profile";
+import { featureById } from "@/components/portal/routes";
+import { useSession } from "@/components/portal/SessionProvider";
+import { OnAir } from "@/components/portal/ShowSet";
+import styles from "@/components/portal/new-year.module.css";
+
+// Нүүр: хот + сонгосон барилгын карт (эсвэл мэндчилгээ, өнөөдрийн тоглоом)
+export default function HomePage() {
+  const router = useRouter();
+  const { session, profile, preview, table } = useSession();
+  const { selected, select, open, go, seconds, onAir } = useCity();
+
+  // Хуучин хуваалцах линк `/?tree=<id>` → `/tree/<id>`
+  useEffect(() => {
+    const shared = new URLSearchParams(window.location.search).get("tree");
+    if (shared) router.replace(`/tree/${encodeURIComponent(shared)}`);
+  }, [router]);
+
+  if (!session || !profile) return null;
+  const feature = selected ? featureById[selected] : null;
+
+  if (!feature) return <section className={styles.sheet} key="home">
+    <p className={styles.kicker}>Tonight · Season 5</p>
+    <h1 className={styles.greeting}>Тавтай морил, <span className={styles.name}>{noBreak(profile.name)}</span>!</h1>
+    <p>Өнөө оройн тусгай зочин бол та ✦ {profile.company} танилцуулж байна.</p>
+    {!preview && <GameDayCard token={session.token} variant="home" onPlay={(g) => go(`/games/${g}`)} />}
+    <p className={styles.hint}>Барилга дээр дарж сегмент нээгээрэй. Хотыг чирж эргүүлнэ.</p>
+  </section>;
+
+  return <section className={styles.sheet} key={feature.id} aria-live="polite">
+    <div className={styles.sheetHead}>
+      <span className={styles.sheetIcon}><PixelIcon name={feature.icon} size={26} /></span>
+      <div><p className={styles.kicker}>{feature.place}</p><h2>{feature.title}</h2></div>
+      <button className={styles.iconBtn} aria-label="Хаах" onClick={() => select(null)}><PixelIcon name="close" size={16} /></button>
+    </div>
+    <p>{feature.line}</p>
+    {feature.id === "tower" && <><OnAir live={onAir} /><BigCountdown seconds={seconds} /></>}
+    {feature.id === "hall" && <p className={styles.sheetStat}>Ажилласан хугацаа: <b>{tenure(recapData(profile).hiredOn)}</b></p>}
+    {feature.id === "blocks" && table && <p className={styles.sheetStat}>Таны ширээ: <b>#{table}</b></p>}
+    <button className={styles.primary} onClick={() => open(feature.id)}>{feature.action}</button>
+  </section>;
+}
