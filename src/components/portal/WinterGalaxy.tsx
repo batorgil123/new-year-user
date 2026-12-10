@@ -7,6 +7,8 @@ import { ApiError, apiGet, apiPost } from "@/lib/api";
 import type { PortalSession } from "@/lib/portal-data";
 import type { BuildingId } from "@/components/city/cityEngine";
 import PixelIcon, { type IconName } from "@/components/city/PixelIcon";
+import Snow from "./Snow";
+import DecoTree from "@/features/deco-tree/components/DecoTree";
 import { playFireworks } from "@/components/city/sound";
 import { Applause, Curtain, LitTitle, Moon, OnAir, Props, Splash, StageFrame, Sweep } from "./ShowSet";
 import { debutSeason, seasons } from "./seasons";
@@ -22,7 +24,6 @@ type Profile = {
   name: string; company: string; team: string | null; teammates: string[];
   hiredOn: string | null; highlights: string[]; question: Question | null;
 };
-type Letter = { id: string; author: string; message: string };
 const sessionKey = "galaxyUserSession";
 const triviaKey = "nyTriviaDays";
 const splashKey = "mcstnSplashSeen";
@@ -39,10 +40,6 @@ const features: { id: BuildingId; tab: string; icon: IconName; place: string; ti
 const featureById = Object.fromEntries(features.map((f) => [f.id, f])) as Record<BuildingId, (typeof features)[number]>;
 const labels = Object.fromEntries(features.map((f) => [f.id, f.title])) as Record<BuildingId, string>;
 
-const ornaments = [
-  { x: 50, y: 31 }, { x: 37, y: 50 }, { x: 63, y: 50 },
-  { x: 28, y: 72 }, { x: 50, y: 70 }, { x: 72, y: 72 },
-];
 const mockTeams = [
   { name: "TEAM 1 ", members: ["Ану", "Тэмүүлэн", "Мөнхөө"] },
   { name: "Polaris", members: ["Номин", "Энхээ", "Саруул"] },
@@ -56,27 +53,6 @@ const mockProgram = [
   { time: "20:30", title: "Шагнал гардуулах" },
   { time: "21:00", title: "Шинэ жилийн баярын хөтөлбөр" },
 ];
-const mockLetters: Letter[] = [
-  ["Ану", "Энэ жил хамтдаа олон сайхан дурсамж бүтээлээ. Баярлалаа!"],
-  ["Тэмүү", "Шинэ онд та бүхний санаа бүхэн амжилттай хэрэгжих болтугай."],
-  ["Nova", "Хэцүү үед нэгнээ дэмждэг сайхан хамт олондоо баярлалаа."],
-  ["Номи", "Таван жилийн ойн баярын мэнд! Дараагийн аяллаа хамтдаа эхэлье."],
-  ["Саруул", "Өдөр бүр ажлыг илүү хөгжилтэй болгодог та нартаа баярлалаа."],
-  ["Frost", "Ирэх он бидэнд шинэ сорилт, олон инээмсэглэл авчраг."],
-  ["Билгээ", "Хийсэн ажлаараа бахархаж, хамтдаа баяраа тэмдэглэцгээе."],
-  ["Хулан", "Та бүхэнд дулаахан дурсамж, аз жаргалтай шинэ он хүсье!"],
-  ["Orion", "Шинэ санааг үргэлж дэмждэг хамт олондоо талархъя."],
-  ["Мөнхөө", "Биднийг нэг баг болгосон жижиг сайхан мөч бүхэнд баярлалаа."],
-  ["Цасхан", "Ирэх жил уулзалт бүр сайхан мэдээгээр эхлэг."],
-  ["Од", "TechPack-ийн дараагийн таван жил гэрэлтэй байг!"],
-].map(([author, message], index) => ({ id: `mock-${index}`, author, message }));
-const snowflakes = Array.from({ length: 34 }, (_, i) => ({
-  left: `${(i * 37 + 11) % 100}%`,
-  size: 3 + (i * 7) % 4,
-  duration: `${9 + (i * 13) % 11}s`,
-  delay: `${-((i * 29) % 20)}s`,
-  drift: `${((i * 17) % 40) - 20}px`,
-}));
 const mockHiredOn = "2022-03-14";
 const mockHighlights = [
   "Энэ жил 12 төсөл амжилттай хүлээлгэн өглөө 🚀",
@@ -199,7 +175,7 @@ function chipText(seconds: number | null) {
   return <span>{d}д {pad(h)}:{pad(m)}<span className={styles.chipSec}>:{pad(s)}</span></span>;
 }
 
-function Dialog({ children, title, close, variant }: { children: ReactNode; title: string; close?: () => void; variant?: "quiz" | "compose" | "letter" | "wrapped" }) {
+function Dialog({ children, title, close, variant }: { children: ReactNode; title: string; close?: () => void; variant?: "quiz" | "wrapped" }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog ref={ref} className={[styles.dialog, variant && styles[`${variant}Dialog`]].filter(Boolean).join(" ")} onCancel={(event) => { event.preventDefault(); close?.(); }}>
@@ -209,12 +185,6 @@ function Dialog({ children, title, close, variant }: { children: ReactNode; titl
     </header>}
     {children}
   </dialog>;
-}
-
-function Snow() {
-  return <div className={styles.snow} aria-hidden="true">
-    {snowflakes.map((f, i) => <i key={i} style={{ left: f.left, width: f.size, height: f.size, animationDuration: f.duration, animationDelay: f.delay, "--drift": f.drift } as CSSProperties} />)}
-  </div>;
 }
 
 function Sample({ children = "Жишээ" }: { children?: ReactNode }) {
@@ -429,40 +399,6 @@ function Tomorrow() {
   </section>;
 }
 
-// Пиксел гацуур — захидал нэмэгдэх тусам чимэглэл ихэснэ
-const tiers: [number, number, number][] = [[18, 44, 22], [34, 66, 32], [54, 88, 40], [76, 106, 48]];
-function PixelTree({ filled }: { filled: number }) {
-  const rows: { x: number; y: number; w: number; snow: boolean }[] = [];
-  tiers.forEach(([top, bottom, half]) => {
-    for (let y = top; y < bottom; y += 4) {
-      const hw = Math.round((4 + ((half - 4) * (y - top)) / (bottom - top)) / 2) * 2;
-      rows.push({ x: 50 - hw, y, w: hw * 2, snow: y === top });
-    }
-  });
-  const lights = tiers.flatMap(([, bottom, half], t) => Array.from({ length: 5 + t }, (_, k) => {
-    const y = bottom - 6;
-    const span = half * 1.6;
-    return { x: 50 - span / 2 + (span * (k + 0.5)) / (5 + t), y: y - (k % 2) * 4, t };
-  }));
-  const dots = Array.from({ length: Math.min(filled, 48) }, (_, k) => {
-    const [top, bottom, half] = tiers[k % 4];
-    const fy = ((k * 37) % 100) / 100;
-    const y = top + 6 + fy * (bottom - top - 10);
-    const hw = (4 + ((half - 4) * (y - top)) / (bottom - top)) * 0.8;
-    return { x: 50 + (((k * 53) % 100) / 50 - 1) * hw, y };
-  });
-  return <svg className={styles.treeArt} viewBox="0 0 100 120" shapeRendering="crispEdges" aria-hidden="true">
-    <rect x="44" y="104" width="12" height="12" fill="#4a3626" />
-    {rows.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height="4" fill={r.snow ? "#f4f7fb" : "#1f4a35"} />)}
-    {tiers.map(([, bottom, half], i) => <g key={i} fill="#f4f7fb"><rect x={50 - half} y={bottom - 4} width="6" height="2" /><rect x={50 + half - 6} y={bottom - 4} width="6" height="2" /></g>)}
-    {dots.map((d, i) => <rect key={i} x={d.x - 1.5} y={d.y - 1.5} width="3" height="3" fill={["#ffd34d", "#c8323c", "#f4f7fb"][i % 3]} />)}
-    {lights.map((l, i) => <circle key={i} className={styles.bulb} cx={l.x} cy={l.y} r="1.6" style={{ animationDelay: `${-(i % 5) * 0.55}s` }} />)}
-    <g className={styles.star}><path d="M50 4 l2.6 5.4 5.9 .8 -4.3 4.1 1 5.8 -5.2 -2.8 -5.2 2.8 1 -5.8 -4.3 -4.1 5.9 -.8z" fill="#ffd34d" /></g>
-    <rect x="30" y="110" width="10" height="8" fill="#c8323c" /><rect x="60" y="111" width="9" height="7" fill="#ffd34d" />
-    <rect x="0" y="116" width="100" height="4" fill="#f4f7fb" />
-  </svg>;
-}
-
 export default function WinterGalaxy() {
   const [session, setSession] = useState<PortalSession | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -473,15 +409,8 @@ export default function WinterGalaxy() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
-  const [letters, setLetters] = useState<Letter[]>([]);
-  const [letterError, setLetterError] = useState("");
-  const [page, setPage] = useState(0);
-  const [open, setOpen] = useState<Letter | null>(null);
-  const [writing, setWriting] = useState(false);
-  const [message, setMessage] = useState("");
-  const [nickname, setNickname] = useState("");
   const [wrapped, setWrapped] = useState(false);
-  // Түр: апп руу орох бүрд өдрийн асуултыг харуулна
+  // Өнөөдрийн асуултад хариулаагүй бол (profile.question != null) орох бүрд нээгдэнэ
   const [askOpen, setAskOpen] = useState(true);
   const [picked, setPicked] = useState<number | null>(null);
   // Шоу шөнө болдог тул анхнаасаа шөнийн горим
@@ -491,6 +420,9 @@ export default function WinterGalaxy() {
   const [triviaDays, setTriviaDays] = useState<string[]>([]);
   const [splash, setSplash] = useState(true);
   const [curtainKey, setCurtainKey] = useState(0);
+  // Хуваалцсан линк (`/?tree=<ownerId>`): нэвтэрсний дараа тэр хүний модыг нээнэ
+  const pendingTree = useRef<string | null>(null);
+  const [sharedTree, setSharedTree] = useState<string | null>(null);
   const swapTimer = useRef(0);
   const soundRef = useRef(sound);
   useEffect(() => { soundRef.current = sound; }, [sound]);
@@ -515,9 +447,23 @@ export default function WinterGalaxy() {
   }, []);
   const seconds = useCountdown(startMidnight);
 
+  const openPendingTree = useCallback(() => {
+    if (!pendingTree.current) return;
+    setSharedTree(pendingTree.current);
+    setSelected("tree"); setScreen("tree");
+    pendingTree.current = null;
+  }, []);
+
   useEffect(() => {
     let active = true;
     async function restore() {
+      const params = new URLSearchParams(window.location.search);
+      const shared = params.get("tree");
+      if (shared) {
+        pendingTree.current = shared;
+        params.delete("tree");
+        window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+      }
       try {
         if (process.env.NODE_ENV !== "production" && new URLSearchParams(window.location.search).has("preview")) {
           await Promise.resolve();
@@ -527,7 +473,7 @@ export default function WinterGalaxy() {
         const stored = JSON.parse(localStorage.getItem(sessionKey) ?? "null") as PortalSession | null;
         if (!stored?.token || stored.expiresAt <= Date.now()) return;
         const data = await apiGet<Profile>("/winter/me", stored.token);
-        if (active) { setSession(stored); setProfile(data); }
+        if (active) { setSession(stored); setProfile(data); openPendingTree(); }
       } catch (reason) {
         if (!active) return;
         if (reason instanceof ApiError && reason.status === 401) localStorage.removeItem(sessionKey);
@@ -541,16 +487,7 @@ export default function WinterGalaxy() {
     }
     void restore();
     return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (screen !== "tree" || !session || preview) return;
-    let active = true;
-    apiGet<Letter[]>("/winter/letters", session.token).then((items) => {
-      if (active) { setLetters(items); setLetterError(""); }
-    }).catch(() => { if (active) setLetterError("Захидал татахад алдаа гарлаа."); });
-    return () => { active = false; };
-  }, [session, screen, preview]);
+  }, [openPendingTree]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -563,6 +500,7 @@ export default function WinterGalaxy() {
       localStorage.setItem(sessionKey, JSON.stringify(result));
       setSession(result);
       setProfile(data);
+      openPendingTree();
     } catch (reason) {
       setError(reason instanceof ApiError && reason.status === 401
         ? "Бүртгэлтэй ажлын имэйлээ шалгана уу." : "Порталтай холбогдож чадсангүй.");
@@ -573,7 +511,6 @@ export default function WinterGalaxy() {
     localStorage.removeItem(sessionKey);
     setSession(null); setProfile(null); setSelected(null); setScreen(null); setWrapped(false); setPreview(false);
     setError(""); setAskOpen(true); setPicked(null);
-    setLetters([]); setPage(0); setMessage(""); setNickname(""); setLetterError("");
   }
 
   function recordDay() {
@@ -602,24 +539,11 @@ export default function WinterGalaxy() {
     setAskOpen(false); setPicked(null); setError("");
   }
 
-  async function postLetter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session || working || !message.trim() || !nickname.trim()) return;
-    setWorking(true); setLetterError("");
-    try {
-      const letter = preview
-        ? { id: `local-${letters.length}`, author: nickname.trim(), message }
-        : await apiPost<Letter>("/winter/letters", { message, nickname: nickname.trim() }, session.token);
-      setLetters((items) => [letter, ...items.filter((item) => item.id !== letter.id)]);
-      setPage(0); setMessage(""); setWriting(false);
-    } catch (reason) { setLetterError(reason instanceof ApiError ? reason.message : "Захидлыг хадгалж чадсангүй."); }
-    finally { setWorking(false); }
-  }
-
   const selectBuilding = useCallback((id: BuildingId | null) => { setSelected(id); setScreen(null); }, []);
 
   function openFeature(id: BuildingId) {
     setSelected(id);
+    setSharedTree(null);
     withCurtain(() => {
       if (id === "hall") { setScreen(null); setWrapped(true); } else setScreen(id);
     });
@@ -630,11 +554,8 @@ export default function WinterGalaxy() {
     else { setSelected(id); setScreen(null); }
   }
 
-  const shownLetters = [...letters, ...mockLetters.slice(0, Math.max(0, 12 - letters.length))];
-  const pageCount = Math.ceil(shownLetters.length / 6);
   const mockTeamIndex = Array.from(profile?.name ?? "").reduce((sum, char) => sum + (char.codePointAt(0) ?? 0), 0) % mockTeams.length;
   const sampleTeam = mockTeams[mockTeamIndex];
-  const letterPage = Math.min(page, pageCount - 1);
   const hiredOn = profile?.hiredOn || mockHiredOn;
   const highlights = profile?.highlights.length ? profile.highlights : mockHighlights;
   const sampleWrapped = !profile?.hiredOn || !profile?.highlights.length;
@@ -664,26 +585,6 @@ export default function WinterGalaxy() {
         </section>
         <button className={styles.secondary} onClick={startMidnight}>✦ Шөнө дундын шоуг урьдчилан үзэх</button>
       </>;
-      case "tree": return <>
-        <p className={styles.lead}>Прожектор гацуур дээр тусч байна. <b>{shownLetters.length}</b> захидал өлгөгдсөн, нэгийг нь нээгээд уншаарай.</p>
-        <div className={styles.treeWrap}>
-          <i className={styles.treeSpot} aria-hidden="true" />
-          <PixelTree filled={shownLetters.length} />
-          {shownLetters.slice(letterPage * 6, letterPage * 6 + 6).map((letter, i) => (
-            <button key={letter.id} className={styles.ornament} data-tone={i % 3} style={{ left: `${ornaments[i].x}%`, top: `${ornaments[i].y}%` }}
-              onClick={() => setOpen(letter)} aria-label={`${letter.author}-ийн захидлыг нээх`}>
-              <i aria-hidden="true" /><small>{letter.author}</small>
-            </button>
-          ))}
-        </div>
-        <div className={styles.pager}>
-          <button className={styles.iconBtn} aria-label="Өмнөх хуудас" disabled={letterPage === 0} onClick={() => setPage(letterPage - 1)}><PixelIcon name="back" size={18} /></button>
-          <span aria-live="polite" className={styles.displayNum}>{letterPage + 1} / {pageCount}</span>
-          <button className={`${styles.iconBtn} ${styles.flipX}`} aria-label="Дараагийн хуудас" disabled={letterPage + 1 >= pageCount} onClick={() => setPage(letterPage + 1)}><PixelIcon name="back" size={18} /></button>
-        </div>
-        {letterError && !writing && <p role="alert" className={styles.error}>{letterError}</p>}
-        <button className={styles.primary} onClick={() => { setWriting(true); setLetterError(""); }}>✦ Захидал өлгөх</button>
-      </>;
       case "cafe": return <>
         <TriviaCard question={question} sample={!profile.question} picked={askOpen ? null : picked} working={working} error={askOpen ? "" : error}
           doneToday={doneToday} onAnswer={(i) => void answer(i)} />
@@ -700,6 +601,7 @@ export default function WinterGalaxy() {
           <ul className={styles.games}>{mockGames.map((g) => <li key={g.title}><span aria-hidden="true"><PixelIcon name={g.icon} size={22} /></span><div><strong>{g.title}</strong><small>{g.text}</small></div></li>)}</ul>
         </section>
       </>;
+      case "tree": return session && <DecoTree session={session} initialOwnerId={sharedTree} />;
       case "blocks": return <>
         <section className={styles.teamHero}>
           <p className={styles.kicker}>ТАНЫ БАГ · 2027 {!profile.team && <Sample>Жишээ баг</Sample>}</p>
@@ -802,28 +704,9 @@ export default function WinterGalaxy() {
         </button>)}
       </nav>
 
-      {askOpen && !splash && <Dialog variant="quiz" title="" close={closeQuestion}>
+      {askOpen && !splash && (profile.question || preview) && <Dialog variant="quiz" title="" close={closeQuestion}>
         <TriviaCard question={question} sample={!profile.question} picked={picked} working={working} error={error}
           doneToday={false} onAnswer={(i) => void answer(i)} onClose={closeQuestion} />
-      </Dialog>}
-      {open && <Dialog variant="letter" title="Гацуурын захидал" close={() => setOpen(null)}>
-        <div className={styles.letterCard}>
-          <p className={styles.letter}>{open.message}</p>
-          <div className={styles.letterFrom}><span aria-hidden="true">{Array.from(open.author)[0]}</span><div><small>Илгээсэн</small><strong>{open.author}</strong></div></div>
-        </div>
-        <button className={styles.primary} onClick={() => setOpen(null)}>Баярлалаа ✦</button>
-      </Dialog>}
-      {writing && <Dialog variant="compose" title="Гацуурт захидал өлгөх" close={() => setWriting(false)}>
-        <p className={styles.lead}>Хамт олондоо дулаан үг үлдээгээрэй. Захидал тань гацуур дээр чимэглэл болж өлгөгдөнө.</p>
-        <form className={styles.form} onSubmit={postLetter}>
-          <div className={styles.fieldHead}><label htmlFor="winter-nickname">Таны хоч</label><span>{Array.from(nickname).length}/7</span></div>
-          <input id="winter-nickname" autoComplete="nickname" placeholder="Цасхан" required value={nickname}
-            onChange={(e) => setNickname(Array.from(e.target.value).slice(0, 7).join(""))} />
-          <div className={styles.fieldHead}><label htmlFor="winter-letter">Хамт олондоо хэлэх сайхан үг</label><span>{message.length}/500</span></div>
-          <textarea id="winter-letter" required maxLength={500} rows={5} placeholder="Шинэ онд хамт олондоо хүсэх үгээ бичээрэй…" value={message} onChange={(e) => setMessage(e.target.value)} />
-          {letterError && <p role="alert" className={styles.error}>{letterError}</p>}
-          <button className={styles.primary} disabled={working || !message.trim() || !nickname.trim()}>{working ? "Илгээж байна…" : "✦ Гацуурт өлгөх"}</button>
-        </form>
       </Dialog>}
       {wrapped && <Wrapped name={profile.name} team={teamName} hiredOn={hiredOn} highlights={highlights} sample={sampleWrapped} close={() => withCurtain(() => setWrapped(false))} />}
     </>}
