@@ -23,7 +23,7 @@ function useLeft(gameDay: GameDay | null, fetchedAt: number) {
 }
 
 /** Mini games are added one per build step; until then their day shows "being prepared". */
-const PLAYABLE = new Set(["trivia", "dominoes", "connections", "wordguess", "memory", "spotdiff"]);
+const PLAYABLE = new Set(["trivia", "dominoes", "connections", "wordguess", "unblock"]);
 
 /**
  * Today's game, the 11-day strip and my points. Opening it is also the daily check-in

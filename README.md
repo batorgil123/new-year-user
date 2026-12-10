@@ -77,7 +77,7 @@ Next.js App Router, хуудас бүр өөрийн URL-тэй. `src/app/(city)
 | `/agenda` | Хөтөлбөр |
 | `/table` | Ширээ: нэг ширээнд суух хүмүүс (баг гэж байхгүй) |
 | `/recap` | Previously on: таван улирлын тойм |
-| `/games`, `/games/leaderboard`, `/games/<төрөл>` | Тоглоом, онооны самбар, тоглох (trivia, dominoes, connections, wordguess, memory, spotdiff) |
+| `/games`, `/games/leaderboard`, `/games/<төрөл>` | Тоглоом, онооны самбар, тоглох (trivia, dominoes, unblock, wordguess, lines, connections) |
 | `/organizer` | Зохион байгуулагч |
 | `/admin` | Зөвхөн админ: имэйлээр хайж нууц үг тохируулна |
 

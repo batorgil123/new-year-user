@@ -11,13 +11,13 @@ export const SCHEDULE = [
   { day: "2026-12-14", game: "trivia" },
   { day: "2026-12-15", game: "dominoes" },
   { day: "2026-12-16", game: "trivia" },
-  { day: "2026-12-17", game: "connections" },
+  { day: "2026-12-17", game: "unblock" },
   { day: "2026-12-18", game: "trivia" },
   { day: "2026-12-19", game: "wordguess" },
   { day: "2026-12-20", game: "trivia" },
-  { day: "2026-12-21", game: "memory" },
+  { day: "2026-12-21", game: "lines" },
   { day: "2026-12-22", game: "trivia" },
-  { day: "2026-12-23", game: "spotdiff" },
+  { day: "2026-12-23", game: "connections" },
   { day: "2026-12-24", game: "trivia" },
 ] as const;
 export type Game = (typeof SCHEDULE)[number]["game"];
@@ -27,8 +27,8 @@ export const GAME_NAMES: Record<Game, string> = {
   dominoes: "Цасан домино",
   connections: "Холбоос",
   wordguess: "Үг таах",
-  memory: "Санах ой",
-  spotdiff: "Ялгааг ол",
+  unblock: "Машиныг гарга",
+  lines: "Шугам холбо",
 };
 
 /** Noon in Ulaanbaatar on a game day (well inside the day, before the 15:00 close on the 24th). */
@@ -92,7 +92,7 @@ export async function devLogin(request: APIRequestContext, email: string): Promi
 export async function openCity(page: Page, player: Player, opts: { showAnswer: boolean }) {
   await page.addInitScript(
     ({ session, now, showAnswer }) => {
-      localStorage.setItem("galaxyUserSession", JSON.stringify(session));
+      localStorage.setItem("newYearSession", JSON.stringify(session));
       sessionStorage.setItem("mcstnSplashSeen", "1");
       if (!sessionStorage.getItem("mcstnDevNow")) {
         sessionStorage.setItem("mcstnDevNow", JSON.stringify({ iso: now, setAt: Date.now() }));

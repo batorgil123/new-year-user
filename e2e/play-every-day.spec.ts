@@ -9,6 +9,7 @@ const dateLabel = (day: string) => `${Number(day.slice(5, 7))}-р сарын ${N
 test.describe("play every game day", () => {
   for (const { day, game } of SCHEDULE) {
     test(`${day} · ${GAME_NAMES[game]}`, async ({ page, player }) => {
+      test.skip(game === "lines", "Шугам холбо: next build step");
       player.setNow(noon(day));
       await player.reset(day);
       await openCity(page, player, { showAnswer: true });

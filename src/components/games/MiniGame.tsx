@@ -6,14 +6,13 @@ import { Applause } from "@/components/portal/ShowSet";
 import {
   formatNumber, miniMove, miniStart, miniState, miniSubmit, refreshGames,
   type ConnectionsData, type ConnectionsProgress, type DominoPlacement, type DominoPuzzle, type MiniState,
-  type MemoryData, type MemoryProgress, type SpotDiffData, type SpotDiffProgress, type WordGuessData, type WordGuessProgress,
+  type UnblockMove, type UnblockPuzzle, type WordGuessData, type WordGuessProgress,
 } from "@/lib/games";
 import { gameNames, mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
 import Connections, { GroupBar, Mistakes } from "./Connections";
 import Dominoes, { DominoBoard } from "./Dominoes";
-import Memory, { MemoryBoard, MemoryExample } from "./Memory";
-import SpotDiff, { SpotExample, SpotResult } from "./SpotDiff";
+import Unblock, { ParkingLot, UnblockExample, replay } from "./Unblock";
 import WordGuess, { ExampleRow, WordBoard } from "./WordGuess";
 import dom from "./dominoes.module.css";
 import styles from "./games.module.css";
@@ -27,13 +26,13 @@ const clock = (ms: number) => {
 };
 
 /** Counts up from the server's start time (dev clock included). */
-function Elapsed({ startedAt, offset }: { startedAt: string; offset: number }) {
+function Elapsed({ startedAt, offset, className = styles.timerNum }: { startedAt: string; offset: number; className?: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(timer);
   }, []);
-  return <span className={styles.timerNum} role="timer" aria-label={t.elapsed}>{clock(now + offset - Date.parse(startedAt))}</span>;
+  return <span className={className} role="timer" aria-label={t.elapsed}>{clock(now + offset - Date.parse(startedAt))}</span>;
 }
 
 // The how-to-play example: one region "7", one domino 3–4 in it
@@ -51,20 +50,12 @@ function HowTo({ game }: { game: string }) {
       <p className={styles.line}>{mn.connections.exampleLine}</p>
     </div>
   </>;
-  if (game === "spotdiff") return <>
-    <ol className={styles.rules}>{mn.spotdiff.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
+  if (game === "unblock") return <>
+    <ol className={styles.rules}>{mn.unblock.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
     <div className={dom.example}>
       <span className={portal.kicker}>{t.example}</span>
-      <SpotExample />
-      <p className={styles.line}>{mn.spotdiff.exampleLine}</p>
-    </div>
-  </>;
-  if (game === "memory") return <>
-    <ol className={styles.rules}>{mn.memory.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
-    <div className={dom.example}>
-      <span className={portal.kicker}>{t.example}</span>
-      <MemoryExample />
-      <p className={styles.line}>{mn.memory.exampleLine}</p>
+      <UnblockExample />
+      <p className={styles.line}>{mn.unblock.exampleLine}</p>
     </div>
   </>;
   if (game === "wordguess") return <>
@@ -95,13 +86,11 @@ function summary(game: string, state: MiniState, results: NonNullable<MiniState[
     return results.solved ? mn.connections.breakdown(finish, bonus)
       : mn.connections.partial((state.progress as ConnectionsProgress | undefined)?.found.length ?? 0);
   }
-  if (game === "spotdiff") {
-    const p = state.progress as SpotDiffProgress | undefined;
-    return results.solved ? mn.spotdiff.breakdown(finish, bonus) : mn.spotdiff.partial(p?.found.length ?? 0, p?.total ?? 7);
-  }
-  if (game === "memory") {
-    const moves = (state.progress as MemoryProgress | undefined)?.moves ?? 0;
-    return mn.memory.breakdown(finish, bonus, moves);
+  if (game === "unblock") {
+    const moves = (state.submission as UnblockMove[] | undefined) ?? [];
+    // Consecutive slides of one vehicle are one move, as the server counts them
+    const count = moves.filter((m, i) => i === 0 || m.v !== moves[i - 1].v).length;
+    return mn.unblock.breakdown(finish, bonus, count, (state.data as UnblockPuzzle).shortest);
   }
   if (game === "wordguess") {
     const word = (state.progress as WordGuessProgress | undefined)?.word ?? "";
@@ -141,8 +130,8 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
 
   // Per player and day, so a refresh keeps the board
   const storageKey = `mcstnMini:${state?.day}:${token.slice(-12)}`;
-  const onSolved = useCallback((placements: DominoPlacement[]) => {
-    void run(() => miniSubmit(token, placements));
+  const onSolved = useCallback((solution: DominoPlacement[] | UnblockMove[]) => {
+    void run(() => miniSubmit(token, solution));
   }, [run, token]);
   const onGuess = useCallback((move: unknown) => run(() => miniMove(token, move)), [run, token]);
 
@@ -171,24 +160,11 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
   // Each game reads its own progress shape
   const linked = state?.progress as ConnectionsProgress | undefined;
   const guessed = state?.progress as WordGuessProgress | undefined;
-  const flipped = state?.progress as MemoryProgress | undefined;
-  const spotted = state?.progress as SpotDiffProgress | undefined;
 
-  if (state?.phase === "playing" && game === "spotdiff" && state.data && spotted && state.startedAt) body = <section className={styles.card}>
-    <div className={styles.qHead}>
-      <span className={portal.kicker}>{t.elapsed}</span>
-      <Elapsed startedAt={state.startedAt} offset={offset} />
-    </div>
-    <SpotDiff token={token} data={state.data as SpotDiffData} progress={spotted} onTap={onGuess}
-      devSpots={state.devSolution?.spots} />
-  </section>;
-
-  if (state?.phase === "playing" && game === "memory" && state.data && flipped) body = <section className={styles.card}>
-    <div className={styles.qHead}>
-      <span className={portal.kicker}>{mn.memory.moves}</span>
-      <span className={styles.timerNum}>{flipped.moves}</span>
-    </div>
-    <Memory data={state.data as MemoryData} progress={flipped} onFlip={onGuess} devLayout={state.devSolution?.layout} />
+  if (state?.phase === "playing" && game === "unblock" && state.data && state.startedAt) body = <section className={styles.card}>
+    <Unblock key={retryKey} puzzle={state.data as UnblockPuzzle} storageKey={storageKey} busy={busy}
+      timer={<Elapsed startedAt={state.startedAt} offset={offset} className="" />}
+      rejected={state.check?.ok === false} devPath={state.devSolution?.path} onSolved={onSolved} />
   </section>;
 
   if (state?.phase === "playing" && game === "connections" && state.data && linked) body = <section className={styles.card}>
@@ -233,11 +209,10 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
       {linked.missed.map((g) => <GroupBar key={g.title} group={g} missed />)}
     </div>}
     {game === "wordguess" && guessed && <WordBoard progress={guessed} played />}
-    {game === "spotdiff" && spotted && state.data && <SpotResult token={token} data={state.data as SpotDiffData} progress={spotted} />}
-    {game === "memory" && flipped && state.data && <MemoryBoard data={state.data as MemoryData} faces={flipped.faces}
-      up={() => true} matched={flipped.matched} small />}
+    {game === "unblock" && state.data && state.submission && <ParkingLot puzzle={state.data as UnblockPuzzle}
+      pos={replay(state.data as UnblockPuzzle, state.submission as UnblockMove[])} out small />}
     {game === "dominoes" && state.data && state.submission && <DominoBoard puzzle={state.data as DominoPuzzle} spots={(state.data as DominoPuzzle).dominoes.map((_, d) => {
-      const p = state.submission!.find((x) => x.domino === d);
+      const p = (state.submission as DominoPlacement[]).find((x) => x.domino === d);
       return p ? { a: p.a, b: p.b } : null;
     })} />}
     <p className={styles.line}>{mn.trivia.tomorrow}</p>

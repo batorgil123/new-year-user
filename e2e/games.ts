@@ -180,50 +180,50 @@ export const PLAY: Record<Game, Play> = {
     return resultScore(screen);
   },
 
-  /** One missed pair first, then every pair: 11 moves. */
-  async memory(page, player) {
+  /** One slide and «Дахин эхлэх» (counter back to 0), then the shortest solution, dragged move by move. */
+  async unblock(page, player) {
     const { screen, solution, at } = await startMini(page, player);
-    const layout = solution.layout as string[];
-    // The 4×5 board (its column count is set inline from the server's data)
-    const grid = screen.locator("[style*='grid-template-columns']");
-    await expect(grid.locator(":scope > button")).toHaveCount(20);
-    const card = (i: number) => grid.locator(":scope > button").nth(i);
-    const flip = async (i: number) => {
-      const state = await act(page, card(i));
-      // A flip is done once the card shows its face; the last pair makes way for the results
-      if (state.phase === "playing") await expect(card(i)).toBeDisabled();
+    const path = solution.path as { v: number; to: number }[];
+    const board = screen.getByRole("group", { name: "Зогсоол" });
+    const counter = screen.locator("strong[aria-live]");
+    const car = (v: number) => board.locator(`[data-v="${v}"]`);
+    // Position along its own axis, from the inline style (the slide animation doesn't change it)
+    const posOf = async (v: number) => car(v).evaluate((el: HTMLElement) => {
+      const h = el.offsetWidth > el.offsetHeight;
+      return Math.round((parseFloat(h ? el.style.left : el.style.top) * 6) / 100);
+    });
+    const slide = async ({ v, to }: { v: number; to: number }) => {
+      await page.waitForTimeout(200); // let the last slide settle under the pointer
+      const from = await posOf(v);
+      const box = (await car(v).boundingBox())!;
+      const cell = (await board.boundingBox())!.width / 6;
+      const h = box.width > box.height;
+      const [x, y] = [box.x + Math.min(box.width, box.height) / 2, box.y + Math.min(box.width, box.height) / 2];
+      const d = (to - from) * cell;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + (h ? d / 2 : 0), y + (h ? 0 : d / 2), { steps: 4 });
+      await page.mouse.move(x + (h ? d : 0), y + (h ? 0 : d), { steps: 4 });
+      await page.mouse.up();
+      await expect.poll(() => posOf(v)).toBe(to);
     };
-    const other = layout.findIndex((icon) => icon !== layout[0]);
-    await flip(0);
-    await flip(other);
-    // The missed pair turns back over before the next flip
-    await expect(card(0)).toHaveAttribute("aria-label", "1-р карт, хаалттай");
-    await pause(page, at);
-    for (const icon of [...new Set(layout)]) {
-      for (const i of layout.flatMap((c, k) => (c === icon ? [k] : []))) await flip(i);
+    await expect(counter).toHaveText("0");
+    await slide(path[0]);
+    await expect(counter).toHaveText("1");
+    await screen.getByRole("button", { name: "Дахин эхлэх" }).click();
+    await expect(counter).toHaveText("0");
+    for (const [i, m] of path.entries()) {
+      // The server rejects a finish under 10 s
+      if (i === path.length - 1) await pause(page, at + 5_000);
+      await slide(m);
     }
+    await expect(counter).toHaveText(String(path.length));
     return resultScore(screen);
   },
 
-  /** A miss in an empty corner, then a tap on each difference on the lower picture. */
-  async spotdiff(page, player) {
-    const { screen, solution, at } = await startMini(page, player);
-    const spots = solution.spots as { x: number; y: number }[];
-    const lower = screen.getByRole("button", { name: "Доод зураг. Ялгаа олбол дээр нь дар" });
-    await expect(lower).toBeVisible();
-    const box = (await lower.boundingBox())!;
-    const tapAt = async (x: number, y: number) => {
-      const [res] = await Promise.all([
-        page.waitForResponse(isCall("/games/mini/move")),
-        lower.click({ position: { x: x * box.width, y: y * box.height } }),
-      ]);
-      expect(res.status(), await res.text()).toBeLessThan(300);
-    };
-    await tapAt(0.03, 0.03);
-    await expect(screen.getByRole("status")).toContainText("Энд ялгаа алга");
-    await pause(page, at);
-    for (const s of spots) await tapAt(s.x, s.y);
-    return resultScore(screen);
+  // Шугам холбо: next build step
+  async lines() {
+    throw new Error("Connect the lines is not built yet");
   },
 };
 
@@ -234,6 +234,6 @@ export const EXPECTED: Record<Game, (score: number) => void> = {
   dominoes: (s) => expect(s).toBe(1000), // under 2 minutes
   connections: (s) => expect(s).toBe(900), // 600 + 3 unused mistakes × 100
   wordguess: (s) => expect(s).toBe(950), // 600 + 350 for 2 guesses
-  memory: (s) => expect(s).toBe(987), // 600 + 400 × (40 − 11) ÷ 30
-  spotdiff: (s) => expect(s).toBe(1000), // all 7 under a minute; misses cost nothing
+  unblock: (s) => expect(s).toBe(1000), // the shortest solution: full move bonus
+  lines: () => undefined,
 };

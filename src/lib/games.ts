@@ -1,7 +1,7 @@
 // Games API client. The server decides the game day; the browser only displays it.
 import { ApiError, apiGet, apiPost, API_URL } from "@/lib/api";
 
-export type GameType = "trivia" | "dominoes" | "connections" | "wordguess" | "memory" | "spotdiff";
+export type GameType = "trivia" | "dominoes" | "connections" | "wordguess" | "unblock" | "lines";
 export type CalendarStatus = "played" | "missed" | "today" | "locked";
 export type MyStanding = {
   rank: number | null;
@@ -182,21 +182,13 @@ export type WordGuessData = { length: number; hint: string };
 export type LetterMark = "correct" | "present" | "absent";
 /** word: only once the game is over */
 export type WordGuessProgress = { guesses: string[]; marks: LetterMark[][]; maxGuesses: number; word?: string };
-export type MemoryData = { rows: number; cols: number };
-/** faces: only matched cards, the open card and the pair just missed (all of them once done) */
-export type MemoryProgress = {
-  faces: Record<number, string>; matched: number[]; open: number | null;
-  last: [number, number] | null; moves: number; pairs: number;
-};
-export type SpotDiffData = { w: number; h: number; total: number };
-/** Centre and radius as fractions of the picture width (y: of its height) */
-export type SpotCircle = { x: number; y: number; r: number };
-/** found: circles so far; missed: the rest, only once the game is over; lockMs: lock time left */
-export type SpotDiffProgress = { found: SpotCircle[]; missed?: SpotCircle[]; total: number; misses: number; lockMs: number };
-/** connections: correct / wrong; word guess: solved / miss; memory: open / match / miss;
- *  spot the difference: found / miss / lock (3rd wrong tap) / locked / giveup */
-export type MoveOutcome = "correct" | "wrong" | "solved" | "miss" | "open" | "match" | "repeat" | "invalid"
-  | "found" | "lock" | "locked" | "giveup";
+/** row, col: top-left cell. h slides left/right, v slides up/down. Vehicle 0 is the red car. */
+export type UnblockVehicle = { row: number; col: number; len: 2 | 3; dir: "h" | "v" };
+export type UnblockPuzzle = { size: number; exitRow: number; vehicles: UnblockVehicle[]; shortest: number };
+/** Vehicle v slides so its top-left end lands on `to` (a column if h, a row if v) */
+export type UnblockMove = { v: number; to: number };
+/** connections: correct / wrong; word guess: solved / miss */
+export type MoveOutcome = "correct" | "wrong" | "solved" | "miss" | "repeat" | "invalid";
 export type MiniState = {
   phase: "off" | "intro" | "playing" | "done";
   day: string;
@@ -205,15 +197,15 @@ export type MiniState = {
   sample?: boolean;
   /** intro: false until the day's content is loaded */
   ready?: boolean;
-  /** The day's game decides which: DominoPuzzle, ConnectionsData, WordGuessData, MemoryData or SpotDiffData */
-  data?: DominoPuzzle | ConnectionsData | WordGuessData | MemoryData | SpotDiffData;
-  progress?: ConnectionsProgress | WordGuessProgress | MemoryProgress | SpotDiffProgress;
+  /** The day's game decides which: DominoPuzzle, UnblockPuzzle, ConnectionsData or WordGuessData */
+  data?: DominoPuzzle | UnblockPuzzle | ConnectionsData | WordGuessData;
+  progress?: ConnectionsProgress | WordGuessProgress;
   startedAt?: string;
   devSolution?: {
-    placements?: DominoPlacement[]; groups?: ConnectionsGroup[]; word?: string; layout?: string[];
-    spots?: (SpotCircle & { id: string })[];
+    placements?: DominoPlacement[]; path?: UnblockMove[]; groups?: ConnectionsGroup[]; word?: string;
   };
-  submission?: DominoPlacement[];
+  /** One-shot games: what was sent (dominoes: placements, unblock: moves) */
+  submission?: DominoPlacement[] | UnblockMove[];
   results?: { score: number; bonus: number; solved: boolean; durationMs: number | null; rankBefore: number | null; rankAfter: number | null; expired: boolean };
   /** Only after a submit */
   check?: { ok: boolean; reason?: string; failing?: number[] } | null;
@@ -227,13 +219,6 @@ export const miniSubmit = (token: string, solution: unknown) =>
   gamesFetch<MiniState>("/games/mini/submit", token, "POST", { solution });
 export const miniMove = (token: string, move: unknown) =>
   gamesFetch<MiniState>("/games/mini/move", token, "POST", { move });
-
-/** Spot the difference picture (a: upper, b: lower) as an object URL; served only after start. */
-export async function miniImage(token: string, which: "a" | "b"): Promise<string> {
-  const res = await fetch(`${API_URL}/games/mini/image/${which}`, { headers: devHeaders(token) });
-  if (!res.ok) throw new ApiError(res.status);
-  return URL.createObjectURL(await res.blob());
-}
 
 /* ===== Organiser admin (§12 step 7): the server allows these to organisers only ===== */
 
@@ -300,6 +285,7 @@ export type Reveal<C> = { id: RevealId; revealAt: string } & ({ open: false } | 
 export const fetchReveal = <C>(token: string, id: RevealId) => gamesFetch<Reveal<C>>(`/winter/reveal/${id}`, token);
 
 export const devUsers = () => apiGet<{ id: string; name: string; email: string }[]>("/games/dev/users");
+export const devSchedule = () => apiGet<{ day: string; game: GameType }[]>("/games/dev/schedule");
 export const devLogin = (email: string) => apiPost<unknown>("/games/dev/login", { email });
 export const devFill = () => gamesFetch<{ players: number; upTo: string }>("/games/dev/fill", "", "POST");
 export const devClear = () => gamesFetch<{ removed: number }>("/games/dev/clear", "", "POST");
