@@ -1,0 +1,23 @@
+/* Унаж буй цас — Snow.tsx (winter.module.css-ээс зөөсөн) */
+.snow {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow i {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.85;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  to {
+    transform: translate3d(var(--drift), 105vh, 0);
+  }
+}

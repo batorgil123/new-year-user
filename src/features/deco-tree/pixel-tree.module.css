@@ -1,0 +1,68 @@
+/* Пиксел гацуур — components/PixelTree.tsx */
+
+.treeSpot {
+  position: absolute;
+  top: -14%;
+  left: -16%;
+  right: -16%;
+  bottom: 0;
+  background:
+    radial-gradient(ellipse 46% 8% at 50% 96%, rgba(232, 181, 74, 0.45), transparent 70%),
+    linear-gradient(rgba(255, 241, 214, 0.34), rgba(255, 241, 214, 0.06) 92%);
+  clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%);
+  filter: blur(2px);
+  animation: spotOn 0.8s ease-out;
+}
+
+@keyframes spotOn {
+  from {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.4;
+  }
+}
+
+.treeArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 18px rgba(255, 241, 214, 0.25));
+}
+
+.bulb {
+  animation: bulbCycle 2.8s linear infinite;
+}
+
+@keyframes bulbCycle {
+  0%,
+  100% {
+    fill: #e8b54a;
+  }
+  25% {
+    fill: #c8323c;
+  }
+  50% {
+    fill: #fff1d6;
+  }
+  75% {
+    fill: #8fd0ff;
+  }
+}
+
+.star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: starSpin 3.2s ease-in-out infinite;
+}
+
+@keyframes starSpin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(-1);
+  }
+}
