@@ -100,30 +100,6 @@
   font-weight: 800;
 }
 
-/* ---------- Цас ---------- */
-.snow {
-  position: absolute;
-  inset: 0;
-  z-index: 13;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.snow i {
-  position: absolute;
-  top: -12px;
-  border-radius: 50%;
-  background: #fff;
-  opacity: 0.85;
-  animation: fall linear infinite;
-}
-
-@keyframes fall {
-  to {
-    transform: translate3d(var(--drift), 105vh, 0);
-  }
-}
-
 /* ---------- Дээд мөр ---------- */
 .top {
   position: absolute;
@@ -230,14 +206,9 @@
 .primary:focus-visible,
 .secondary:focus-visible,
 .tabs button:focus-visible,
-.choices button:focus-visible,
-.ornament:focus-visible {
+.choices button:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
-}
-
-.flipX svg {
-  transform: scaleX(-1);
 }
 
 /* ---------- Ерөнхий ---------- */
@@ -577,17 +548,6 @@
   margin-top: 6px;
 }
 
-.fieldHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.fieldHead span {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------- Доод sheet ---------- */
 .sheet {
   position: absolute;
@@ -884,138 +844,6 @@
   font-weight: 800;
 }
 
-/* Centre Stage: гацуур прожекторын доор */
-.treeWrap {
-  position: relative;
-  width: min(100%, 330px);
-  aspect-ratio: 100 / 120;
-  margin: 12px auto 0;
-}
-
-.treeSpot {
-  position: absolute;
-  top: -14%;
-  left: -16%;
-  right: -16%;
-  bottom: 0;
-  background:
-    radial-gradient(ellipse 46% 8% at 50% 96%, rgba(232, 181, 74, 0.45), transparent 70%),
-    linear-gradient(rgba(255, 241, 214, 0.34), rgba(255, 241, 214, 0.06) 92%);
-  clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%);
-  filter: blur(2px);
-  animation: spotOn 0.8s ease-out;
-}
-
-@keyframes spotOn {
-  from {
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.4;
-  }
-}
-
-.treeArt {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 0 18px rgba(255, 241, 214, 0.25));
-}
-
-.bulb {
-  animation: bulbCycle 2.8s linear infinite;
-}
-
-@keyframes bulbCycle {
-  0%,
-  100% {
-    fill: #e8b54a;
-  }
-  25% {
-    fill: #c8323c;
-  }
-  50% {
-    fill: #fff1d6;
-  }
-  75% {
-    fill: #8fd0ff;
-  }
-}
-
-.star {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: starSpin 3.2s ease-in-out infinite;
-}
-
-@keyframes starSpin {
-  0%,
-  100% {
-    transform: scaleX(1);
-  }
-  50% {
-    transform: scaleX(-1);
-  }
-}
-
-.ornament {
-  position: absolute;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  transform: translate(-50%, -50%);
-  cursor: pointer;
-}
-
-.ornament i {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--gold) 13% 100%);
-  box-shadow: 0 0 0 2px rgba(13, 26, 61, 0.5), 0 0 12px rgba(232, 181, 74, 0.6);
-  transition: transform 0.15s ease;
-}
-
-.ornament[data-tone="1"] i {
-  background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--red) 13% 100%);
-}
-
-.ornament[data-tone="2"] i {
-  background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--walnut-l) 13% 100%);
-}
-
-.ornament:active i {
-  transform: scale(0.9);
-}
-
-.ornament small {
-  max-width: 76px;
-  padding: 1px 8px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--warm);
-  color: var(--sky-0);
-  font-size: 13px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
-
 /* Tonight's Question */
 .flip {
   perspective: 1200px;
@@ -1300,44 +1128,6 @@
   top: 10px;
   right: 10px;
   z-index: 2;
-}
-
-.letterCard {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  border-radius: 16px;
-  background: var(--warm);
-  color: var(--sky-0);
-  box-shadow: inset 0 0 0 2px var(--gold), 0 6px 16px rgba(0, 0, 0, 0.35);
-}
-
-.letter {
-  font-size: 18px;
-  line-height: 1.55;
-}
-
-.letterFrom {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.letterFrom span {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--gold);
-  font-family: var(--display);
-  font-weight: 800;
-}
-
-.letterFrom small {
-  display: block;
-  color: #5a4a2c;
-  font-size: 13px;
 }
 
 /* ---------- Previously on MCSTechNight (Wrapped) ---------- */
