@@ -1,0 +1,149 @@
+/* Холбоос board. Tokens (--gold, --warm, --sky-0 …) come from the app shell. */
+.game {
+  display: grid;
+  gap: 10px;
+}
+
+.groups {
+  display: grid;
+  gap: 6px;
+}
+
+/* Group colours follow the difficulty level, like the domino region tints */
+.group {
+  --tone: 232, 181, 74;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(var(--tone));
+  color: var(--sky-0);
+  text-align: center;
+}
+.group[data-level="2"] { --tone: 86, 196, 214; }
+.group[data-level="3"] { --tone: 240, 122, 160; }
+.group[data-level="4"] { --tone: 160, 140, 255; }
+
+.group strong {
+  font: 800 15px var(--body);
+}
+
+.group span {
+  font: 600 14px var(--body);
+}
+
+.group[data-missed] {
+  border: 1px dashed rgba(var(--tone), 0.9);
+  background: rgba(var(--tone), 0.14);
+  color: var(--warm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.grid[data-shake="1"] { animation: shakeA 0.36s; }
+.grid[data-shake="0"] { animation: shakeB 0.36s; }
+
+@keyframes shakeA {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+@keyframes shakeB {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.tile {
+  min-height: 60px;
+  padding: 4px 3px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--warm);
+  box-shadow: 0 3px 0 rgba(5, 10, 26, 0.45);
+  color: var(--sky-0);
+  font: 800 14px/1.15 var(--body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: transform 0.12s, background-color 0.12s;
+}
+
+.tile[data-long] {
+  font-size: 13px;
+  letter-spacing: -0.2px;
+}
+
+.tile[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--sky-0);
+  color: var(--warm);
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.tile:disabled {
+  cursor: default;
+}
+
+.tile:focus-visible,
+.tool:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.note {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.note[data-tone="good"] { color: #8fe39a; }
+.note[data-tone="bad"] { color: #ff8a8f; }
+
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tool {
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sky-0);
+  color: var(--warm);
+  font: 800 15px var(--body);
+  cursor: pointer;
+}
+
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lives {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.lives i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.lives i[data-on] {
+  border-color: var(--warm);
+  background: var(--warm);
+  box-shadow: 0 0 8px rgba(255, 241, 214, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid[data-shake] { animation: none; }
+  .tile { transition: none; }
+}

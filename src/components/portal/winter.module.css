@@ -31,6 +31,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* clip: the stage spotlights reach past the edge; focus must not scroll the app sideways */
+  overflow: clip;
   background: var(--sky-0);
   color: var(--warm);
   font-family: var(--body);
@@ -230,7 +232,6 @@
 .primary:focus-visible,
 .secondary:focus-visible,
 .tabs button:focus-visible,
-.choices button:focus-visible,
 .ornament:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
@@ -744,7 +745,6 @@
 .agenda,
 .games,
 .memberGrid,
-.streak,
 .seasonList {
   margin: 0;
   padding: 0;
@@ -1016,243 +1016,6 @@
   gap: 14px;
 }
 
-/* Tonight's Question */
-.flip {
-  perspective: 1200px;
-}
-
-.flipInner {
-  display: grid;
-  transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-
-.flip[data-flipped] .flipInner {
-  transform: rotateY(180deg);
-}
-
-.flipFront,
-.flipBack {
-  grid-area: 1 / 1;
-  min-height: 300px;
-  border-radius: 24px;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  box-shadow: var(--shadow);
-}
-
-.flipFront {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 24px;
-  border: 0;
-  background:
-    radial-gradient(ellipse 60% 50% at 50% 0%, rgba(255, 241, 214, 0.22), transparent 70%),
-    var(--drape);
-  box-shadow: inset 0 0 0 3px var(--gold), 0 0 26px rgba(232, 181, 74, 0.35), var(--shadow);
-  color: var(--warm);
-  font-family: var(--body);
-  cursor: pointer;
-}
-
-.flipFront svg {
-  color: var(--gold);
-}
-
-.flipFront strong {
-  font-family: var(--display);
-  font-size: 30px;
-  font-weight: 800;
-  text-shadow: 0 0 2px #fff, 0 0 12px rgba(255, 241, 214, 0.8), 0 0 24px rgba(232, 181, 74, 0.7);
-}
-
-.flipNote {
-  max-width: 260px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgba(13, 26, 61, 0.85);
-  color: var(--warm);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.flipBack {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 20px 16px;
-  overflow: hidden;
-  background: var(--desk);
-  box-shadow: var(--rim), var(--shadow);
-  transform: rotateY(180deg);
-}
-
-.quizPrompt {
-  font-size: 21px !important;
-}
-
-.choices {
-  display: grid;
-  gap: 8px;
-}
-
-.choices button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 8px 12px;
-  border: 2px solid rgba(255, 241, 214, 0.25);
-  border-radius: 14px;
-  background: var(--screen);
-  color: var(--warm);
-  font: 600 16px var(--body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.choices button:active {
-  border-color: var(--gold);
-}
-
-.choices span {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--gold);
-  color: var(--sky-0);
-  font-family: var(--display);
-  font-weight: 800;
-}
-
-.quizDone {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 12px;
-  min-height: 220px;
-  text-align: center;
-}
-
-.quizDone > svg {
-  color: var(--gold);
-}
-
-.quizDone strong {
-  font-family: var(--display);
-  font-size: 28px;
-  font-weight: 800;
-}
-
-.confetti i {
-  position: absolute;
-  top: -8px;
-  width: 6px;
-  height: 10px;
-  background: var(--gold);
-  animation: confetti 1.6s ease-in forwards;
-}
-
-.confetti i:nth-child(3n) {
-  background: var(--red);
-}
-
-.confetti i:nth-child(3n + 1) {
-  background: var(--warm);
-}
-
-.confetti i:nth-child(1) { left: 6%; animation-delay: 0s; }
-.confetti i:nth-child(2) { left: 14%; animation-delay: 0.1s; }
-.confetti i:nth-child(3) { left: 22%; animation-delay: 0.05s; }
-.confetti i:nth-child(4) { left: 30%; animation-delay: 0.2s; }
-.confetti i:nth-child(5) { left: 38%; animation-delay: 0.12s; }
-.confetti i:nth-child(6) { left: 46%; animation-delay: 0.02s; }
-.confetti i:nth-child(7) { left: 54%; animation-delay: 0.18s; }
-.confetti i:nth-child(8) { left: 62%; animation-delay: 0.08s; }
-.confetti i:nth-child(9) { left: 70%; animation-delay: 0.25s; }
-.confetti i:nth-child(10) { left: 78%; animation-delay: 0.04s; }
-.confetti i:nth-child(11) { left: 86%; animation-delay: 0.15s; }
-.confetti i:nth-child(12) { left: 92%; animation-delay: 0.09s; }
-.confetti i:nth-child(13) { left: 10%; animation-delay: 0.3s; }
-.confetti i:nth-child(14) { left: 66%; animation-delay: 0.28s; }
-
-@keyframes confetti {
-  to {
-    transform: translateY(260px) rotate(540deg);
-    opacity: 0;
-  }
-}
-
-.streak {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-}
-
-.streak li {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  color: rgba(255, 241, 214, 0.35);
-}
-
-.streak li[data-lit] {
-  color: var(--gold);
-  filter: drop-shadow(0 0 6px rgba(232, 181, 74, 0.8));
-}
-
-.streak span {
-  color: var(--warm);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.tomorrow {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 2px dashed rgba(255, 241, 214, 0.45);
-  border-radius: 20px;
-  background: rgba(13, 26, 61, 0.7);
-}
-
-.tomorrow p {
-  color: var(--muted);
-}
-
-.giftBox {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
-  background: var(--red);
-  color: var(--warm);
-}
-
-.giftBox i {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  background: var(--sky-0);
-  color: var(--gold);
-}
-
 /* ---------- Dialog ---------- */
 .dialog {
   width: min(440px, calc(100% - 24px));
@@ -1287,19 +1050,6 @@
 
 .dialogHead .iconBtn {
   margin-left: auto;
-}
-
-.quizDialog {
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
-}
-
-.quizDialog .dialogHead {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
 }
 
 .letterCard {
@@ -1654,4 +1404,227 @@
   .app {
     --tabs-h: 84px;
   }
+}
+
+/* ---------- Тун удахгүй: хаалттай цэнхэр хөшиг (агенда, баг) ---------- */
+.soonStage {
+  --blue-fold: repeating-linear-gradient(90deg, #0d1f4d 0 10px, #1c3b85 18px, #2a52a8 24px, #1c3b85 30px, #0d1f4d 40px);
+  position: relative;
+  display: grid;
+  min-height: 460px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #050a1a;
+  box-shadow: 0 0 0 2px rgba(232, 181, 74, 0.55), var(--shadow);
+}
+
+.soonDrape {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 51%;
+  background: var(--blue-fold, repeating-linear-gradient(90deg, #0d1f4d 0 10px, #1c3b85 18px, #2a52a8 24px, #1c3b85 30px, #0d1f4d 40px));
+  box-shadow: inset -26px 0 34px rgba(0, 0, 0, 0.45);
+}
+
+.soonDrape[data-right] {
+  right: 0;
+  left: auto;
+  box-shadow: inset 26px 0 34px rgba(0, 0, 0, 0.45);
+}
+
+/* The spotlight: a cone from above onto the closed curtain */
+.soonSpot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 46% 30% at 50% 62%, rgba(255, 241, 214, 0.32), transparent 72%),
+    conic-gradient(from 168deg at 50% -6%, transparent 0deg, rgba(255, 241, 214, 0.16) 10deg, rgba(255, 241, 214, 0.16) 14deg, transparent 24deg);
+  pointer-events: none;
+  animation: soonSway 6s ease-in-out infinite alternate;
+}
+
+@keyframes soonSway {
+  from { transform: translateX(-4%); }
+  to { transform: translateX(4%); }
+}
+
+.soonValance {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 30px;
+  background:
+    radial-gradient(ellipse at 50% 100%, transparent 62%, rgba(0, 0, 0, 0.35) 63%) 0 100% / 48px 16px repeat-x,
+    linear-gradient(#0a1430, #1d3570);
+  box-shadow: 0 3px 0 var(--gold), 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.soonBody {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 54px 16px 24px;
+  text-align: center;
+}
+
+/* Lit sign: warm bulbs on a walnut board */
+.soonSign {
+  padding: 10px 18px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle, #fff1d6 0 2px, rgba(232, 181, 74, 0.8) 2.6px, transparent 3.6px) 4px 4px / 16px 16px,
+    linear-gradient(var(--walnut-l), var(--walnut-d));
+  box-shadow: 0 0 0 2px rgba(232, 181, 74, 0.6), 0 0 30px rgba(232, 181, 74, 0.4);
+  color: var(--warm);
+  font-family: var(--display);
+  font-size: clamp(26px, 8vw, 36px);
+  line-height: 1.1;
+  text-shadow: 0 0 2px #fff, 0 0 10px rgba(255, 241, 214, 0.85), 0 0 22px rgba(232, 181, 74, 0.75);
+  animation: bulbs 1.6s steps(2) infinite;
+}
+
+.soonLine {
+  max-width: 30ch;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(5, 10, 26, 0.72);
+  color: var(--warm);
+  font-weight: 800;
+}
+
+.soonBody .countBig {
+  width: 100%;
+  max-width: 340px;
+}
+
+/* Curtain opens once over the real screen */
+.revealed {
+  position: relative;
+  display: grid;
+  gap: 14px;
+}
+
+.parting {
+  position: absolute;
+  inset: -6px;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: 24px;
+  pointer-events: none;
+  animation: partingDone 1.3s linear forwards;
+}
+
+.parting .soonDrape {
+  animation: partLeft 1.1s 0.15s cubic-bezier(0.6, 0, 0.3, 1) forwards;
+}
+
+.parting .soonDrape[data-right] {
+  animation-name: partRight;
+}
+
+@keyframes partLeft { to { transform: translateX(-102%); } }
+@keyframes partRight { to { transform: translateX(102%); } }
+@keyframes partingDone { to { visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .soonSpot,
+  .soonSign {
+    animation: none;
+  }
+
+  .parting,
+  .parting .soonDrape {
+    animation-duration: 0.01s;
+    animation-delay: 0s;
+  }
+}
+
+/* ---------- Backstage: a shorter card low on the screen, so the city shows above ---------- */
+.login {
+  top: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  gap: 10px;
+  max-height: calc(60% - env(safe-area-inset-bottom));
+  padding: 16px 16px 16px;
+}
+
+
+.countLabel {
+  margin-bottom: -4px;
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.login .countBig > div {
+  padding: 8px 4px 6px;
+}
+
+.login .countBig strong {
+  font-size: clamp(26px, 8vw, 36px);
+}
+
+.loginNote {
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.outlookMark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.testUsers {
+  display: grid;
+  gap: 8px;
+}
+
+.testUsers ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.testUser {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 241, 214, 0.3);
+  border-radius: 12px;
+  background: var(--screen);
+  color: var(--warm);
+  font: 600 15px var(--body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.testUser small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.testUser:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.testUser:disabled {
+  opacity: 0.6;
 }

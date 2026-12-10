@@ -7,7 +7,12 @@ export type BuildingId = "tower" | "hall" | "tree" | "cafe" | "neighbour" | "blo
 type Options = {
   onSelect: (id: BuildingId | null) => void;
   newYear: number;
+  /** Spot-the-difference build script (§8.5): one still frame, the lower one with 7 changes */
+  still?: { changed: boolean };
 };
+
+/** A difference's centre and radius, as fractions of the image width (y: of the height) */
+export type SpotDiff = { id: string; x: number; y: number; r: number };
 
 type FacadeStyle = "panel" | "tan" | "brick" | "civic" | "podium" | "glass" | "green" | "spine";
 type Facade = { map: THREE.Texture; lit: THREE.Texture; allLit: THREE.Texture };
@@ -32,6 +37,22 @@ const CAM_OUT = 60;
 const BURSTS = 10;
 const PER_BURST = 80;
 const FIRE_LIFE = 1.8;
+
+const TREES: [number, number, number][] = [
+  [-21, -19, 1], [-18, -20, 0.8], [-21.5, -10, 1.1], [-21, 1, 0.9], [-20.5, 6, 1], [-21, 15, 1.2],
+  [-19, 21, 0.9], [-12, 21, 1], [-7, 19, 0.8], [-1, 21, 1.1], [9.5, 20.5, 0.9], [13, 20, 1],
+  [20.5, 20.5, 1.2], [21.5, 10, 0.9], [21, 2, 1], [21, -8, 1.1], [20.5, -16, 0.9], [16, -20, 1],
+  [4, -19, 0.8], [-9, -19.5, 1], [-1.5, 13.6, 0.7], [7.2, 13, 0.75], [-11.6, 14.5, 0.8], [11.8, 1.5, 0.7],
+  [-7.8, 1.6, 0.7], [6.8, -5.2, 0.6],
+];
+const CARS: [number, number, boolean][] = [
+  [-19, 2.8, false], [-12.5, 4, false], [-5, 2.8, false], [6.5, 4, false], [14.5, 2.8, false], [20, 4, false],
+  [9, -15, true], [10.2, -3.5, true], [9, 13, true], [10.2, 19, true], [-11, -14, true], [-9.8, 15, true],
+];
+// Spot the difference: camera framing around the office, and which tree / car change
+const STILL_VIEW = { target: new THREE.Vector3(2.5, 6.5, 2.5), zoom: 1.45 };
+const GONE_TREE = 21;
+const RED_CAR = 3;
 
 function rng(seed: number) {
   return () => {
@@ -94,6 +115,10 @@ export class CityEngine {
   private tipLight!: THREE.MeshBasicMaterial;
   private spot!: THREE.MeshBasicMaterial;
   private pool!: THREE.MeshBasicMaterial;
+  private treeParts: THREE.InstancedMesh[] = [];
+  private carBody!: THREE.InstancedMesh;
+  private awning!: THREE.Mesh;
+  private spots: { id: string; at: THREE.Vector3; r: number }[] = [];
 
   private nightGoal = 0;
   private nightT = 0;
@@ -122,8 +147,9 @@ export class CityEngine {
     this.host = host;
     this.opts = opts;
     this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const still = opts.still;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !still, preserveDrawingBuffer: !!still, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(still ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none;";
@@ -141,6 +167,7 @@ export class CityEngine {
     this.buildRoofBoxes();
     this.buildSnow();
     this.buildFireworks();
+    if (still) this.prepareStill(still.changed);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -152,7 +179,23 @@ export class CityEngine {
     el.addEventListener("pointerup", this.onUp);
     el.addEventListener("pointercancel", this.onCancel);
     document.addEventListener("visibilitychange", this.onVisibility);
-    this.renderer.setAnimationLoop(this.loop);
+    if (!still) this.renderer.setAnimationLoop(this.loop);
+  }
+
+  /** Spot the difference: renders the still frame and where each difference sits on it */
+  stillFrame(): { image: string; spots: SpotDiff[] } {
+    this.resize();
+    this.applyNight();
+    this.placeCamera();
+    this.renderer.render(this.scene, this.camera);
+    const { width, height } = this.renderer.domElement;
+    const perUnit = height / ((2 * this.halfHeight) / this.camera.zoom);
+    const round = (v: number) => Math.round(v * 1000) / 1000;
+    const spots = this.spots.map(({ id, at, r }) => {
+      const p = at.clone().project(this.camera);
+      return { id, x: round((p.x + 1) / 2), y: round((1 - p.y) / 2), r: round((r * perUnit) / width) };
+    });
+    return { image: this.renderer.domElement.toDataURL("image/webp", 0.9), spots };
   }
 
   // ---------- нийтийн API ----------
@@ -557,6 +600,7 @@ export class CityEngine {
     drawPixelText(sign.ctx, "CAFE", (32 - pixelTextWidth("CAFE", 1)) / 2, 2, 1, "#ffd34d");
     const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.53), new THREE.MeshBasicMaterial({ map: pixelTexture(sign.c), toneMapped: false }));
     signMesh.position.set(CX, 2.72, CZ + 2.02);
+    this.awning = awning;
     for (const m of [awning, awningSnow]) { m.castShadow = true; cafe.add(m); }
     cafe.add(signMesh);
   }
@@ -579,13 +623,7 @@ export class CityEngine {
   }
 
   private buildTrees() {
-    const spots: [number, number, number][] = [
-      [-21, -19, 1], [-18, -20, 0.8], [-21.5, -10, 1.1], [-21, 1, 0.9], [-20.5, 6, 1], [-21, 15, 1.2],
-      [-19, 21, 0.9], [-12, 21, 1], [-7, 19, 0.8], [-1, 21, 1.1], [9.5, 20.5, 0.9], [13, 20, 1],
-      [20.5, 20.5, 1.2], [21.5, 10, 0.9], [21, 2, 1], [21, -8, 1.1], [20.5, -16, 0.9], [16, -20, 1],
-      [4, -19, 0.8], [-9, -19.5, 1], [-1.5, 13.6, 0.7], [7.2, 13, 0.75], [-11.6, 14.5, 0.8], [11.8, 1.5, 0.7],
-      [-7.8, 1.6, 0.7], [6.8, -5.2, 0.6],
-    ];
+    const spots = TREES;
     const n = spots.length;
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 5), new THREE.MeshLambertMaterial({ color: PAL.trunk }), n);
     const low = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1.6, 7), new THREE.MeshLambertMaterial({ color: PAL.pine, flatShading: true }), n);
@@ -600,14 +638,12 @@ export class CityEngine {
       high.setMatrixAt(i, at(2.25));
       tip.setMatrixAt(i, at(2.62));
     });
-    for (const mesh of [trunk, low, high, tip]) { mesh.castShadow = true; this.scene.add(mesh); }
+    this.treeParts = [trunk, low, high, tip];
+    for (const mesh of this.treeParts) { mesh.castShadow = true; this.scene.add(mesh); }
   }
 
   private buildCars() {
-    const cars: [number, number, boolean][] = [
-      [-19, 2.8, false], [-12.5, 4, false], [-5, 2.8, false], [6.5, 4, false], [14.5, 2.8, false], [20, 4, false],
-      [9, -15, true], [10.2, -3.5, true], [9, 13, true], [10.2, 19, true], [-11, -14, true], [-9.8, 15, true],
-    ];
+    const cars = CARS;
     const colors = ["#2f4a6b", "#e6e2d6", "#3c6e71", "#d9a441", "#5a6678", "#8e4636"].map((c) => new THREE.Color(c));
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.5, 0.75), new THREE.MeshLambertMaterial({ color: 0xffffff }), cars.length);
     const cabin = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.4, 0.7), new THREE.MeshLambertMaterial({ color: 0x2a3442 }), cars.length);
@@ -621,6 +657,7 @@ export class CityEngine {
       cabin.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0.78, z), q, one));
       roof.setMatrixAt(i, m.compose(new THREE.Vector3(x, 1.04, z), q, one));
     });
+    this.carBody = body;
     for (const mesh of [body, cabin, roof]) { mesh.castShadow = true; this.scene.add(mesh); }
   }
 
@@ -684,7 +721,7 @@ export class CityEngine {
     for (let y = 1; y < 54; y += 2) ctx.fillRect(0, y, 96, 1);
     const left = Math.max(0, Math.ceil((this.opts.newYear - Date.now()) / 1000));
     // 4 секунд тутам шоуны нэр ↔ тоолол
-    if (left > 0 && Math.floor(Date.now() / 4000) % 2 === 0) {
+    if (this.opts.still || (left > 0 && Math.floor(Date.now() / 4000) % 2 === 0)) {
       drawPixelText(ctx, "MCSTECHNIGHT", (96 - pixelTextWidth("MCSTECHNIGHT", 2)) / 2, 10, 2, "#fff1d6");
       drawPixelText(ctx, "· S5 ·", (96 - pixelTextWidth("· S5 ·", 3)) / 2, 28, 3, "#e8b54a");
       this.led.tex.needsUpdate = true;
@@ -701,6 +738,69 @@ export class CityEngine {
     if (this.allLit === on) return;
     this.allLit = on;
     for (const w of this.windows) { w.mat.emissiveMap = on ? w.allLit : w.lit; w.mat.needsUpdate = true; }
+  }
+
+  // ---------- ялгааг ол (§8.5) ----------
+
+  private prepareStill(changed: boolean) {
+    this.reduced = true;
+    this.snow.visible = false;
+    const sky = makeCanvas(1, 64);
+    const g = sky.ctx.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, "#9fb2c9");
+    g.addColorStop(1, "#dfe6ee");
+    sky.ctx.fillStyle = g;
+    sky.ctx.fillRect(0, 0, 1, 64);
+    const bg = new THREE.CanvasTexture(sky.c);
+    bg.colorSpace = THREE.SRGBColorSpace;
+    this.scene.background = bg;
+    this.targetGoal.copy(STILL_VIEW.target);
+    this.zoomGoal = STILL_VIEW.zoom;
+    this.snapCamera();
+
+    const spot = (id: string, at: [number, number, number], r: number) => this.spots.push({ id, at: new THREE.Vector3(...at), r });
+    const flat = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number]) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(...at);
+      m.castShadow = true;
+      this.scene.add(m);
+      return m;
+    };
+
+    // 1. A street tree is gone
+    const [tx, tz, ts] = TREES[GONE_TREE];
+    spot("tree", [tx, 1.5 * ts, tz], 1.4);
+    // 2. A car turns red
+    const [cx, cz] = CARS[RED_CAR];
+    spot("car", [cx, 0.6, cz], 1.1);
+    // 3. An extra rooftop box on the town hall
+    spot("roofbox", [-2.6, 4.3, 6.8], 1);
+    // 4. Two lit windows on the green neighbour
+    spot("window", [-4.25, 9.4, 0.55], 1);
+    // 5. No star on the big tree
+    spot("star", [2.2, 8, 8.6], 0.9);
+    // 6. The cafe awning turns teal
+    spot("awning", [13.8, 2.2, 10.1], 1.6);
+    // 7. A snowman on the square
+    spot("snowman", [5.8, 1.1, 6.4], 1.1);
+    if (!changed) return;
+
+    for (const m of this.treeParts) { m.setMatrixAt(GONE_TREE, new THREE.Matrix4().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; }
+    this.carBody.setColorAt(RED_CAR, new THREE.Color(PAL.red));
+    if (this.carBody.instanceColor) this.carBody.instanceColor.needsUpdate = true;
+    add(new THREE.BoxGeometry(0.9, 0.7, 0.9), new THREE.MeshLambertMaterial({ color: 0xb4aea2 }), [-2.6, 4.3, 6.8]);
+    add(new THREE.BoxGeometry(1.02, 0.16, 1.02), this.snowMat, [-2.6, 4.73, 6.8]);
+    const lit = new THREE.MeshBasicMaterial({ color: LIT[0], toneMapped: false });
+    for (const x of [-4.72, -3.8]) add(new THREE.PlaneGeometry(0.62, 0.5), lit, [x, 9.4, 0.53]).castShadow = false;
+    this.star.visible = false;
+    this.awning.material = flat(0x3f909d);
+    const white = this.snowMat;
+    add(new THREE.SphereGeometry(0.5, 10, 8), white, [5.8, 0.6, 6.4]);
+    add(new THREE.SphereGeometry(0.36, 10, 8), white, [5.8, 1.28, 6.4]);
+    add(new THREE.SphereGeometry(0.26, 10, 8), white, [5.8, 1.8, 6.4]);
+    add(new THREE.ConeGeometry(0.07, 0.3, 6), flat(0xe07b2c), [5.8, 1.8, 6.7]).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8), flat(PAL.ink), [5.8, 2.15, 6.4]);
   }
 
   // ---------- камер, оролт ----------
@@ -731,7 +831,8 @@ export class CityEngine {
     const n = dir.clone().normalize();
     const up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize();
     // Доод sheet-д дарагдахгүйн тулд барилгыг дэлгэцийн дээд хэсэгт байрлуулна
-    const look = this.target.clone().addScaledVector(up, -(this.halfHeight / this.camera.zoom) * (this.zoomGoal > 1 ? 0.28 : 0.12));
+    const shift = this.opts.still ? 0 : this.zoomGoal > 1 ? 0.28 : 0.12;
+    const look = this.target.clone().addScaledVector(up, -(this.halfHeight / this.camera.zoom) * shift);
     this.camera.position.copy(look).add(dir);
     this.camera.lookAt(look);
   }

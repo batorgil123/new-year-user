@@ -1,0 +1,165 @@
+/* Үг таах board and keyboard. Tokens (--gold, --warm, --sky-0 …) come from the app shell. */
+.game {
+  display: grid;
+  gap: 10px;
+  scroll-margin-top: 8px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(5, 10, 26, 0.45);
+  color: var(--warm);
+  font: 600 15px/1.35 var(--body);
+}
+
+.hint p {
+  flex: 1;
+  margin: 0;
+}
+
+.hint strong {
+  color: var(--gold);
+  font: 700 22px var(--display);
+  white-space: nowrap;
+}
+
+.hint span {
+  margin-right: 8px;
+  color: var(--gold);
+  font-weight: 800;
+}
+
+.board {
+  display: grid;
+  gap: 5px;
+  justify-content: center;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(5, var(--tile, min(44px, calc((100vw - 110px) / 5))));
+  gap: 5px;
+  justify-content: center;
+}
+
+/* Colour plus position cue: correct tiles also get a thicker bottom edge */
+.tile {
+  --tone: 255, 241, 214;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid rgba(255, 241, 214, 0.22);
+  border-radius: 10px;
+  color: var(--warm);
+  font: 700 22px var(--display);
+  text-transform: uppercase;
+}
+
+.tile[data-filled] {
+  border-color: rgba(255, 241, 214, 0.6);
+}
+
+.tile[data-mark] {
+  border-color: transparent;
+  background: rgb(var(--tone));
+  color: var(--sky-0);
+}
+.tile[data-mark="correct"] { --tone: 120, 210, 130; box-shadow: inset 0 -4px 0 rgba(5, 10, 26, 0.35); }
+.tile[data-mark="present"] { --tone: 232, 181, 74; }
+.tile[data-mark="absent"] { --tone: 70, 80, 108; color: var(--warm); }
+
+.row[data-fresh] .tile {
+  animation: flip 0.45s both;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+
+@keyframes flip {
+  0% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0); }
+}
+
+.shaker[data-shake="1"] { animation: shakeA 0.36s; }
+.shaker[data-shake="0"] { animation: shakeB 0.36s; }
+
+@keyframes shakeA {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+@keyframes shakeB {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.note {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.note[data-tone="bad"] { color: #ff8a8f; }
+
+/* Full card width: the card's 14px padding is pulled back so keys get every pixel */
+.keyboard {
+  display: grid;
+  gap: 6px;
+  margin-inline: -10px;
+}
+
+.keyRow {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.key {
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 241, 214, 0.9);
+  box-shadow: 0 2px 0 rgba(5, 10, 26, 0.5);
+  color: var(--sky-0);
+  font: 800 17px var(--body);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.key[data-wide] {
+  font-size: 20px;
+}
+
+.key[data-mark] {
+  background: rgb(var(--tone));
+}
+.key[data-mark="correct"] { --tone: 120, 210, 130; }
+.key[data-mark="present"] { --tone: 232, 181, 74; }
+.key[data-mark="absent"] { --tone: 70, 80, 108; color: rgba(255, 241, 214, 0.75); }
+
+.key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.key:disabled {
+  cursor: default;
+}
+
+.key:disabled[data-wide] {
+  opacity: 0.45;
+}
+
+.key:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row[data-fresh] .tile,
+  .shaker[data-shake] {
+    animation: none;
+  }
+}
