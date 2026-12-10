@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { API, SCHEDULE, dayCard, expect, type Game, type Player } from "./support";
+import { API, SCHEDULE, expect, type Game, type Player } from "./support";
 
 // How the e2e tests play each game through the real screens. The answers come from a separate
 // test-side request with the dev "show answer" header (never from the page), so the same steps
@@ -51,11 +51,12 @@ export const PLAY: Record<Game, Play> = {
     for (const position of [1, 2, 3]) {
       await expect(screen.getByText(`Асуулт ${position}/3`)).toBeVisible();
       if (day === SCHEDULE[0].day && position === 1) {
-        // Leaving doesn't reset anything: same question, the server timer kept running
+        // A reload stays on /games/trivia and reopens the question: nothing is reset, it's the
+        // same question and the server timer kept running
         const question = await screen.locator("h2").innerText();
         await page.waitForTimeout(2_000);
         await page.reload();
-        await dayCard(page).getByRole("button", { name: "Үргэлжлүүлэх" }).click();
+        await expect(page).toHaveURL(/\/games\/trivia$/);
         await expect(screen.locator("h2")).toHaveText(question);
         expect(Number(await screen.getByRole("timer").innerText())).toBeLessThanOrEqual(18);
       }
