@@ -50,9 +50,10 @@ const devRevealKey = "mcstnDevReveal";
 /** Fired when games data may have changed (DEV changes, a finished game) */
 export const devChangeEvent = "mcstn-dev-change";
 export const refreshGames = () => window.dispatchEvent(new Event(devChangeEvent));
-// Deploy дээр түр тест хийхэд NEXT_PUBLIC_DEV_TOOLS=true (build үед) — тестийн дараа заавал устгана
-export const devAllowed =
-  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_TOOLS === "true";
+// ТҮР: тестийн хугацаанд бүх тоглоом нээлттэй — 14-нөөс өмнө доорх мөрийг буцааж сэргээнэ
+// export const devAllowed =
+//   process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_TOOLS === "true";
+export const devAllowed = true;
 
 /** The overridden clock keeps ticking from the moment it was set, so game timers work. */
 export function getDevNow(): string | null {
