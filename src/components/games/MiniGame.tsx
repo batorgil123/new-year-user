@@ -2,14 +2,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 import PixelIcon from "@/components/city/PixelIcon";
+import { useCity } from "@/components/portal/CityShell";
+import { useSession } from "@/components/portal/SessionProvider";
 import { Applause } from "@/components/portal/ShowSet";
 import {
   formatNumber, miniMove, miniStart, miniState, miniSubmit, refreshGames,
+  type BoatMove, type BoatProgress,
   type ConnectionsData, type ConnectionsProgress, type DominoPlacement, type DominoPuzzle, type MiniState,
-  type UnblockMove, type UnblockPuzzle, type WordGuessData, type WordGuessProgress,
+  type UnblockMove, type UnblockPuzzle, type WordGuessProgress,
 } from "@/lib/games";
 import { gameNames, mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
+import AvatarPick, { savedAvatar } from "./boat/AvatarPick";
+import BoatExample from "./boat/BoatExample";
+import BoatRace from "./boat/BoatRace";
+import { LETTER } from "./boat/engine";
 import Connections, { GroupBar, Mistakes } from "./Connections";
 import Dominoes, { DominoBoard } from "./Dominoes";
 import Unblock, { ParkingLot, UnblockExample, replay } from "./Unblock";
@@ -48,6 +55,14 @@ function HowTo({ game }: { game: string }) {
       <span className={portal.kicker}>{t.example}</span>
       <GroupBar group={{ ...mn.connections.example, level: 1 }} />
       <p className={styles.line}>{mn.connections.exampleLine}</p>
+    </div>
+  </>;
+  if (game === "boat") return <>
+    <ol className={styles.rules}>{mn.boat.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
+    <div className={dom.example}>
+      <span className={portal.kicker}>{t.example}</span>
+      <BoatExample />
+      <p className={styles.line}>{mn.boat.exampleLine}</p>
     </div>
   </>;
   if (game === "unblock") return <>
@@ -92,6 +107,19 @@ function summary(game: string, state: MiniState, results: NonNullable<MiniState[
     const count = moves.filter((m, i) => i === 0 || m.v !== moves[i - 1].v).length;
     return mn.unblock.breakdown(finish, bonus, count, (state.data as UnblockPuzzle).shortest);
   }
+  if (game === "boat") {
+    const boat = state.progress as BoatProgress | undefined;
+    const gates = boat?.gates ?? [];
+    const correct = gates.filter((g) => g.correct).length;
+    const miss = gates.findIndex((g) => !g.correct);
+    const lines = [mn.boat.breakdown(correct, correct === gates.length && gates.length === 7)];
+    if (miss >= 0) {
+      const g = gates[miss], q = boat?.questions[miss];
+      if (g.lane === null) lines.push(mn.boat.skipped);
+      else if (q && g.correctLane !== undefined) lines.push(mn.boat.crashed(miss + 1, LETTER[g.correctLane], q.answers[g.correctLane]));
+    }
+    return lines.join(" · ");
+  }
   if (game === "wordguess") {
     const word = (state.progress as WordGuessProgress | undefined)?.word ?? "";
     return results.solved ? mn.wordguess.breakdown(finish, bonus) : mn.wordguess.answer(word);
@@ -135,6 +163,26 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
   }, [run, token]);
   const onGuess = useCallback((move: unknown) => run(() => miniMove(token, move)), [run, token]);
 
+  // Boat race (§8.4): how-to → avatar pick → start → race overlay → results
+  const { session } = useSession();
+  const { sound } = useCity();
+  const userId = session?.user.id ?? "";
+  const [picking, setPicking] = useState(false);
+  const [avatar, setAvatar] = useState<number | null>(null);
+  /** The last gate's reply already says "done": keep the race up until its animation ends */
+  const [raceHeld, setRaceHeld] = useState(false);
+  /** The race closed while the server still says playing (the connection was lost) */
+  const [raceOff, setRaceOff] = useState(false);
+  const onBoatMove = useCallback((move: BoatMove) => {
+    setRaceHeld(true);
+    return run(() => miniMove(token, move));
+  }, [run, token]);
+  const onBoatDone = useCallback(() => {
+    setRaceHeld(false);
+    setRaceOff(true);
+    void run(() => miniState(token));
+  }, [run, token]);
+
   useEffect(() => {
     if (state?.phase === "done") { try { localStorage.removeItem(storageKey); } catch { /* storage closed */ } }
   }, [state?.phase, storageKey]);
@@ -150,11 +198,25 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
     <button className={portal.secondary} onClick={close}>{t.close}</button>
   </section>;
 
-  if (state?.phase === "intro") body = <section className={styles.card}>
+  if (state?.phase === "intro") body = game === "boat" && picking ? <section className={styles.card}>
+    <AvatarPick userId={userId} busy={busy} onConfirm={(av) => { setAvatar(av); setRaceOff(false); void run(() => miniStart(token)); }} />
+  </section> : <section className={styles.card}>
     <h2 className={styles.title}>{t.howTo}</h2>
     <HowTo game={game} />
     {state.ready === false && <p className={styles.line}>{t.notReady}</p>}
-    <button className={portal.primary} disabled={busy || state.ready === false} onClick={() => void run(() => miniStart(token))}>{t.start}</button>
+    <button className={portal.primary} disabled={busy || state.ready === false}
+      onClick={() => (game === "boat" ? setPicking(true) : void run(() => miniStart(token)))}>{game === "boat" ? mn.boat.next : t.start}</button>
+  </section>;
+
+  const racing = game === "boat" && !!state?.data && !raceOff && (state.phase === "playing" || (state.phase === "done" && raceHeld));
+  if (racing && state) body = <>
+    <div className={styles.card} aria-busy="true"><div className={styles.skeleton} /></div>
+    <BoatRace state={state} avatar={avatar ?? savedAvatar(userId)} name={session?.user.name ?? ""} sound={sound}
+      onMove={onBoatMove} onDone={onBoatDone} />
+  </>;
+  if (game === "boat" && raceOff && state?.phase === "playing") body = <section className={styles.card}>
+    <p className={styles.line}>{mn.boat.lost}</p>
+    <button className={portal.primary} disabled={busy} onClick={() => setRaceOff(false)}>{mn.boat.resume}</button>
   </section>;
 
   // Each game reads its own progress shape
@@ -177,7 +239,7 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
   </section>;
 
   if (state?.phase === "playing" && game === "wordguess" && state.data && guessed) body = <section className={styles.card}>
-    <WordGuess data={state.data as WordGuessData} progress={guessed} busy={busy} onGuess={onGuess}
+    <WordGuess progress={guessed} busy={busy} onGuess={onGuess}
       devWord={state.devSolution?.word} />
   </section>;
 
@@ -191,7 +253,7 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
       serverFailing={state.check && !state.check.ok ? state.check.failing : undefined} />
   </section>;
 
-  if (state?.phase === "done" && results) body = <section className={styles.card} data-results>
+  if (state?.phase === "done" && results && !racing) body = <section className={styles.card} data-results>
     {results.bonus === MAX_BONUS && <Applause label={mn.trivia.bravo} />}
     <p className={portal.kicker}>{results.expired ? t.resultsTitle : results.solved ? `${t.solved} · ${t.resultsTitle}` : t.over}</p>
     <div className={styles.resultNums}>

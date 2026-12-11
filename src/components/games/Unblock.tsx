@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { HTMLAttributes, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from "react";
 import type { UnblockMove, UnblockPuzzle, UnblockVehicle } from "@/lib/games";
 import { mn } from "@/locales/mn";
@@ -8,12 +9,10 @@ import portal from "@/components/portal/new-year.module.css";
 import styles from "./unblock.module.css";
 
 const t = mn.unblock;
-/** Pointer travel (px) before a press becomes a drag */
-const DRAG_START = 4;
 /** Lets the red car drive out through the gate before the result arrives */
 const EXIT_MS = 450;
 
-/** A played move; `from` lets the next slide of the same vehicle merge into it */
+/** A played move; `from` (where the car was) lets a saved log be checked on reload */
 type Played = UnblockMove & { from: number };
 
 const along = (v: UnblockVehicle) => (v.dir === "h" ? v.col : v.row);
@@ -122,10 +121,8 @@ function VehicleArt({ v, i }: { v: UnblockVehicle; i: number }) {
 }
 
 /** The parking lot on its own; also used read-only for the how-to example and the results. */
-export function ParkingLot({ puzzle, pos, drag, out, vehicleProps, boardRef, demo, small }: {
+export function ParkingLot({ puzzle, pos, out, vehicleProps, boardRef, demo, small }: {
   puzzle: UnblockPuzzle; pos: number[];
-  /** The vehicle under the finger and how far (px) it is from its cell */
-  drag?: { v: number; px: number } | null;
   /** The red car has driven out */
   out?: boolean;
   vehicleProps?: (i: number) => HTMLAttributes<HTMLButtonElement>;
@@ -142,18 +139,17 @@ export function ParkingLot({ puzzle, pos, drag, out, vehicleProps, boardRef, dem
       {puzzle.vehicles.map((v, i) => {
         const at = pos[i];
         const h = v.dir === "h";
-        const shift = drag?.v === i ? drag.px : 0;
         const kind = i === 0 ? "red" : v.len === 3 ? "bus" : "car";
         const props = vehicleProps?.(i);
         const Tag = props ? "button" : "span";
         return <Tag key={i} type={props ? "button" : undefined} className={styles.vehicle}
-          data-v={i} data-red={i === 0 ? "" : undefined} data-drag={drag?.v === i ? "" : undefined}
+          data-v={i} data-red={i === 0 ? "" : undefined}
           data-out={i === 0 && out ? "" : undefined}
           aria-label={t.vehicle(kind, h ? v.row : at, h ? at : v.col, v.dir)}
           style={{
             left: pct(h ? at : v.col), top: pct(h ? v.row : at),
             width: pct(h ? v.len : 1), height: pct(h ? 1 : v.len),
-            transform: shift ? `translate${h ? "X" : "Y"}(${shift}px)` : undefined,
+            // No transform here: a drag moves the car directly (see Unblock), so a render never resets it
           }}
           {...props}>
           <VehicleArt v={v} i={i} />
@@ -179,17 +175,44 @@ export function UnblockExample() {
   return <ParkingLot puzzle={EXAMPLE} pos={EXAMPLE.vehicles.map(along)} demo small />;
 }
 
+/** A drag in progress; kept in a ref, so a pointermove never re-renders React */
 type Drag = {
-  v: number; pointerId: number; start: number; from: number;
-  /** Allowed offset in cells either way */
-  min: number; max: number;
-  cell: number; px: number; moving: boolean;
+  v: number; el: HTMLElement; pointerId: number; h: boolean;
+  /** Pointer position along the car's axis when it was pressed */
+  start: number;
+  /** Cell it started in, and how far (in cells) it may go either way */
+  from: number; min: number; max: number;
+  /** Cell size in px, measured once */
+  cell: number;
+  /** Current offset in px, clamped between its blocking neighbours */
+  px: number;
+  moving: boolean;
 };
 
+/** The snap onto a cell when the finger lets go */
+const SNAP = "transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+const shiftOf = (h: boolean, px: number) => `translate3d(${h ? px : 0}px, ${h ? 0 : px}px, 0)`;
+
+/** Eases a car from `px` (relative to its cell) onto the cell, then hands it back to CSS. */
+function settle(el: HTMLElement, h: boolean, px: number) {
+  delete el.dataset.drag;
+  if (!px) { el.style.transition = ""; el.style.transform = ""; return; }
+  el.style.transition = "none";
+  el.style.transform = shiftOf(h, px);
+  void el.offsetWidth; // start the ease from there
+  el.style.transition = SNAP;
+  el.style.transform = shiftOf(h, 0);
+  const done = () => { el.style.transition = ""; el.style.transform = ""; el.removeEventListener("transitionend", done); };
+  el.addEventListener("transitionend", done);
+  window.setTimeout(done, 200); // in case transitionend never comes (hidden tab)
+}
+
 /**
- * Interactive game. Drag a vehicle along its own direction; it snaps to the nearest cell.
- * Keyboard: arrow keys slide the focused vehicle one cell. Sends the moves once the red
- * car reaches the exit; the server replays them and counts the moves.
+ * Interactive game. Everything is local and instant: a car follows the finger 1:1 along
+ * its own axis, snaps to the nearest cell when let go, and counts as a move only if it
+ * ended in a different cell. The counter only goes up. The move log is sent once the red
+ * car is out; the server replays it and counts the moves the same way.
+ * Keyboard: arrow keys slide the focused vehicle one cell.
  */
 export default function Unblock({ puzzle, storageKey, busy, timer, rejected, devPath, onSolved }: {
   puzzle: UnblockPuzzle; storageKey: string; busy: boolean; timer: ReactNode;
@@ -202,7 +225,8 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
     // A refresh keeps the board; the server timer kept running anyway
     try { return restore(puzzle, JSON.parse(localStorage.getItem(storageKey) ?? "null")); } catch { return []; }
   });
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const frame = useRef(0);
   const sent = useRef("");
   const boardRef = useRef<HTMLDivElement>(null);
   const devTimers = useRef<number[]>([]);
@@ -210,71 +234,92 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(moves)); } catch { /* storage closed */ }
   }, [moves, storageKey]);
-  useEffect(() => () => devTimers.current.forEach((id) => window.clearTimeout(id)), []);
+  useEffect(() => () => {
+    devTimers.current.forEach((id) => window.clearTimeout(id));
+    cancelAnimationFrame(frame.current);
+  }, []);
 
   const pos = replay(puzzle, moves);
   const solved = pos[0] === puzzle.size - 2;
-  const locked = busy || solved;
 
   useEffect(() => {
-    if (!solved || busy || drag) return;
+    if (!solved || busy) return;
     const played = moves.map(({ v, to }) => ({ v, to }));
     const key = JSON.stringify(played);
     if (sent.current === key) return;
     sent.current = key;
     let fired = false;
-    const timer = window.setTimeout(() => { fired = true; onSolved(played); }, EXIT_MS);
-    // Interrupted before sending (a drag, a restart): allow the same moves again
-    return () => { window.clearTimeout(timer); if (!fired) sent.current = ""; };
-  }, [solved, busy, drag, moves, onSolved]);
+    // Let the red car drive out through the gate first
+    const wait = window.setTimeout(() => { fired = true; onSolved(played); }, EXIT_MS);
+    // Interrupted before sending (a restart): allow the same moves again
+    return () => { window.clearTimeout(wait); if (!fired) sent.current = ""; };
+  }, [solved, busy, moves, onSolved]);
 
-  /** Slide vehicle v to `to`; a second slide of the same vehicle is still one move */
+  /** One move: vehicle v let go in cell `to` (never merged, never taken back) */
   function play(v: number, to: number) {
-    setMoves((prev) => {
-      const last = prev[prev.length - 1];
-      if (last?.v === v) return to === last.from ? prev.slice(0, -1) : [...prev.slice(0, -1), { ...last, to }];
-      return [...prev, { v, to, from: replay(puzzle, prev)[v] }];
-    });
+    setMoves((prev) => [...prev, { v, to, from: replay(puzzle, prev)[v] }]);
   }
 
   function restart() {
     devTimers.current.forEach((id) => window.clearTimeout(id));
     sent.current = "";
-    setDrag(null);
     setMoves([]);
   }
 
   function startDrag(e: ReactPointerEvent<HTMLButtonElement>, i: number) {
-    if (locked || drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (solved || drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
     const board = boardRef.current?.getBoundingClientRect();
     if (!board) return;
+    const el = e.currentTarget;
     const h = puzzle.vehicles[i].dir === "h";
     const [lo, hi] = span(puzzle, pos, i);
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({
-      v: i, pointerId: e.pointerId, start: h ? e.clientX : e.clientY, from: pos[i],
-      min: lo - pos[i], max: hi - pos[i], cell: board.width / puzzle.size, px: 0, moving: false,
-    });
+    el.setPointerCapture(e.pointerId);
+    // A snap still easing: start from where the car is now
+    el.style.transition = "none";
+    el.style.transform = "";
+    drag.current = {
+      v: i, el, pointerId: e.pointerId, h, start: h ? e.clientX : e.clientY,
+      from: pos[i], min: lo - pos[i], max: hi - pos[i], cell: board.width / puzzle.size, px: 0, moving: false,
+    };
   }
 
   function moveDrag(e: ReactPointerEvent<HTMLButtonElement>) {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const h = puzzle.vehicles[drag.v].dir === "h";
-    const delta = (h ? e.clientX : e.clientY) - drag.start;
-    const moving = drag.moving || Math.abs(delta) > DRAG_START;
-    const px = Math.max(drag.min * drag.cell, Math.min(drag.max * drag.cell, delta));
-    setDrag({ ...drag, px: moving ? px : 0, moving });
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    // Only the car's own axis counts
+    const delta = (d.h ? e.clientX : e.clientY) - d.start;
+    // No dead zone: a tap does nothing here, so the car moves from the first pixel
+    if (!d.moving && !delta) return;
+    if (!d.moving) { d.moving = true; d.el.dataset.drag = ""; }
+    d.px = Math.max(d.min * d.cell, Math.min(d.max * d.cell, delta));
+    if (!frame.current) {
+      frame.current = requestAnimationFrame(() => {
+        frame.current = 0;
+        const now = drag.current;
+        if (now) now.el.style.transform = shiftOf(now.h, now.px);
+      });
+    }
   }
 
-  function endDrag(e: ReactPointerEvent<HTMLButtonElement>) {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    setDrag(null);
-    const to = drag.from + Math.round(drag.px / drag.cell);
-    if (drag.moving && to !== drag.from) play(drag.v, to);
+  function endDrag(e: ReactPointerEvent<HTMLButtonElement>, cancel = false) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    drag.current = null;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    const steps = cancel || !d.moving ? 0 : Math.round(d.px / d.cell);
+    if (steps) {
+      // The car's cell changes now (React moves its left/top); the transform keeps it
+      // under the finger and then eases it onto the cell
+      flushSync(() => play(d.v, d.from + steps));
+      settle(d.el, d.h, d.px - steps * d.cell);
+    } else {
+      settle(d.el, d.h, d.px);
+    }
   }
 
   function onKey(e: ReactKeyboardEvent<HTMLButtonElement>, i: number) {
-    if (locked) return;
+    if (solved) return;
     const h = puzzle.vehicles[i].dir === "h";
     const step = { ArrowLeft: h ? -1 : 0, ArrowRight: h ? 1 : 0, ArrowUp: h ? 0 : -1, ArrowDown: h ? 0 : 1 }[e.key];
     if (!step) return;
@@ -301,22 +346,22 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
       </div>
       <div className={styles.plate} data-over={count > puzzle.shortest ? "" : undefined}>
         <span className={styles.plateLabel}>{t.moves}</span>
-        <strong className={styles.plateNum} aria-live="polite">{count}</strong>
+        <strong className={styles.plateNum} aria-live="polite" data-moves={count}>{count}</strong>
         <span className={styles.plateSub}>{t.best(puzzle.shortest)}</span>
       </div>
     </div>
     <ParkingLot puzzle={puzzle} pos={pos} boardRef={boardRef} out={solved}
-      drag={drag?.moving ? { v: drag.v, px: drag.px } : null}
-      vehicleProps={locked ? undefined : (i) => ({
+      vehicleProps={solved ? undefined : (i) => ({
         onPointerDown: (e) => startDrag(e, i),
         onPointerMove: moveDrag,
-        onPointerUp: endDrag,
-        onPointerCancel: () => setDrag(null),
+        onPointerUp: (e) => endDrag(e),
+        onPointerCancel: (e) => endDrag(e, true),
+        onLostPointerCapture: (e) => endDrag(e, true),
         onKeyDown: (e) => onKey(e, i),
         "aria-keyshortcuts": "ArrowLeft ArrowRight ArrowUp ArrowDown",
       })} />
     <p className={styles.hint} role="status" data-warn={rejected && !busy ? "" : undefined}>{hint}</p>
-    <button type="button" className={portal.secondary} disabled={busy || !count} onClick={restart}>{t.restart}</button>
-    {devPath && <button type="button" className={portal.secondary} disabled={busy} onClick={devPlay}>{t.devPlay}</button>}
+    <button type="button" className={portal.secondary} disabled={busy || !count || solved} onClick={restart}>{t.restart}</button>
+    {devPath && <button type="button" className={portal.secondary} disabled={busy || solved} onClick={devPlay}>{t.devPlay}</button>}
   </div>;
 }

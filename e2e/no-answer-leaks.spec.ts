@@ -70,6 +70,8 @@ const CHECK: Record<Game, (seen: Seen[], answer: Record<string, unknown>) => voi
 
   wordguess(seen, answer) {
     const word = String(answer.word);
+    // No hint at all: the word is guessed from the colours alone
+    for (const s of seen) expect(s.body, `${s.url} has a hint`).not.toMatch(/"hint"\s*:/);
     let shownAtEnd = false;
     for (const s of states(seen, "/games/mini/")) {
       if (s.phase === "done") shownAtEnd ||= JSON.stringify(s).includes(word);
@@ -91,13 +93,24 @@ const CHECK: Record<Game, (seen: Seen[], answer: Record<string, unknown>) => voi
     expect(sawPlaying).toBe(true);
   },
 
-  lines() {},
+  boat(seen) {
+    let sawPlaying = false;
+    for (const s of states(seen, "/games/mini/")) {
+      if (s.phase !== "playing") continue;
+      sawPlaying = true;
+      expect(Object.keys(s.data as object).sort()).toEqual(["physics", "questions"]);
+      // Only the questions the boat has reached, and a correct lane only for a missed gate
+      const p = s.progress as { revealed: number; questions: unknown[]; gates: { correct: boolean; correctLane?: number }[] };
+      expect(p.questions).toHaveLength(p.revealed);
+      for (const g of p.gates) if (g.correct) expect(g.correctLane).toBeUndefined();
+    }
+    expect(sawPlaying).toBe(true);
+  },
 };
 
 test.describe("no answers in browser network responses", () => {
   for (const { day, game } of SCHEDULE) {
     test(`${day} · ${GAME_NAMES[game]}`, async ({ page, player }) => {
-      test.skip(game === "lines", "Шугам холбо: next build step");
       player.setNow(noon(day));
       await player.reset(day);
       const responses = record(page);

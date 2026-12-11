@@ -120,22 +120,28 @@
 }
 
 /* ---------- DEV panel (developer mode only) ---------- */
+/* In the top bar, before the day/night button */
 .devToggle {
-  position: absolute;
-  top: 42%;
-  left: 0;
-  z-index: 40;
-  min-width: 44px;
+  flex: none;
+  min-width: 34px;
   height: 44px;
-  padding: 0 8px;
+  padding: 0 4px;
   border: 2px dashed var(--gold);
-  border-left: 0;
-  border-radius: 0 12px 12px 0;
+  border-radius: 12px;
   background: rgba(13, 26, 61, 0.9);
   color: var(--gold);
   font: 800 13px/1 var(--body);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   cursor: pointer;
+}
+
+/* No top bar to sit in (not expected): top centre */
+.devToggle[data-inline] {
+  position: absolute;
+  top: calc(var(--safe-top) + 4px);
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
 }
 
 .devToggle[data-on] {

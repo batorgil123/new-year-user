@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { devAllowed, devClear, devFill, devLogin, devReset, devSchedule, devUsers, getDevAnswer, getDevNow, getDevReveal, setDevAnswer, setDevNow, setDevReveal, type GameType } from "@/lib/games";
+import { createPortal } from "react-dom";
+import { devAllowed, devCleanFuture, devClear, devFill, devLogin, devReset, devSchedule, devUsers, getDevAnswer, getDevNow, getDevReveal, setDevAnswer, setDevNow, setDevReveal, type GameType } from "@/lib/games";
 import { dateLabel, gameNames, mn } from "@/locales/mn";
 import styles from "./games.module.css";
 
@@ -27,6 +28,12 @@ export default function DevPanel({ token, email, sessionKey }: { token: string; 
   const [showAnswer, setShowAnswer] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [games, setGames] = useState<Record<string, GameType>>({});
+  /** The DEV button sits in the top bar, before the day/night button (CityShell's slot) */
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = window.setTimeout(() => setSlot(document.getElementById("dev-slot")), 0);
+    return () => window.clearTimeout(find);
+  }, []);
 
   useEffect(() => {
     if (!devAllowed) return;
@@ -69,6 +76,14 @@ export default function DevPanel({ token, email, sessionKey }: { token: string; 
     } catch (e) { setNote(String(e instanceof Error ? e.message : e)); }
   }
 
+  async function cleanFuture() {
+    try {
+      const r = await devCleanFuture();
+      setNote(t.cleanedFuture(r.removed, r.after));
+      setDevNow(getDevNow()); // refresh the game card and the strip
+    } catch (e) { setNote(String(e instanceof Error ? e.message : e)); }
+  }
+
   async function fill() {
     setNote("…");
     try {
@@ -83,10 +98,13 @@ export default function DevPanel({ token, email, sessionKey }: { token: string; 
 
   const shown = override ? ubParts(override) : null;
 
+  const toggle = <button className={styles.devToggle} data-on={override ? "" : undefined} data-inline={slot ? undefined : ""}
+    aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    {t.open}
+  </button>;
+
   return <>
-    <button className={styles.devToggle} data-on={override ? "" : undefined} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-      {t.open}
-    </button>
+    {slot ? createPortal(toggle, slot) : toggle}
     {open && <section className={styles.devPanel} aria-label={t.title}>
       <div className={styles.devHead}>
         <h2>{t.title}</h2>
@@ -128,6 +146,7 @@ export default function DevPanel({ token, email, sessionKey }: { token: string; 
       </ul>
 
       <button className={styles.devBtn} onClick={() => void reset()}>{t.reset}</button>
+      <button className={styles.devBtn} onClick={() => void cleanFuture()}>{t.cleanFuture}</button>
       <div className={styles.devRow}>
         <button className={styles.devBtn} onClick={() => void fill()}>{t.fill}</button>
         <button className={styles.devBtn} onClick={() => void clear()}>{t.clear}</button>

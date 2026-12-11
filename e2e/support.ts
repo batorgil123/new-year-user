@@ -15,7 +15,7 @@ export const SCHEDULE = [
   { day: "2026-12-18", game: "trivia" },
   { day: "2026-12-19", game: "wordguess" },
   { day: "2026-12-20", game: "trivia" },
-  { day: "2026-12-21", game: "lines" },
+  { day: "2026-12-21", game: "boat" },
   { day: "2026-12-22", game: "trivia" },
   { day: "2026-12-23", game: "connections" },
   { day: "2026-12-24", game: "trivia" },
@@ -28,7 +28,7 @@ export const GAME_NAMES: Record<Game, string> = {
   connections: "Холбоос",
   wordguess: "Үг таах",
   unblock: "Машиныг гарга",
-  lines: "Шугам холбо",
+  boat: "Завиар уралдаан",
 };
 
 /** Noon in Ulaanbaatar on a game day (well inside the day, before the 15:00 close on the 24th). */

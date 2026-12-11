@@ -36,6 +36,8 @@ type CityValue = {
   /** Хот (нүүр) руу буцна; `id` өгвөл тэр барилгын карт нээлттэй үлдэнэ */
   home: (id?: BuildingId | null) => void;
   startMidnight: () => void;
+  /** Дээд мөрний дууны товч (анхдагчаар унтраалттай) */
+  sound: boolean;
   /** Шинэ он хүртэлх секунд */
   seconds: number | null;
   /** Шоу эхлэх хүртэлх секунд */
@@ -153,7 +155,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
   // Нэвтрэлт шийдэгдэх хүртэл (эсвэл redirect хийж байх үед) хуудсыг харуулахгүй
   const showPage = ready && (isLogin ? !profile : signedIn);
 
-  return <CityContext.Provider value={{ selected, select: setPicked, go, open, home, startMidnight, seconds, party, onAir, dusk }}>
+  return <CityContext.Provider value={{ selected, select: setPicked, go, open, home, startMidnight, sound, seconds, party, onAir, dusk }}>
     <main className={styles.app} data-night={night || undefined}>
       <div className={styles.sky} aria-hidden="true" />
       <CityScene className={styles.city} selected={signedIn ? selected : null} night={night} midnightKey={midnightKey}
@@ -169,6 +171,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
           </div>
           <div className={styles.topRight}>
             {signedIn && <>
+              <span id="dev-slot" className={styles.devSlot} />
               <button className={styles.iconBtn} aria-pressed={night} aria-label={night ? "Өдрийн горим" : "Шөнийн горим"} onClick={() => setNight((n) => !n)}>
                 <PixelIcon name={night ? "sun" : "moon"} size={20} />
               </button>
