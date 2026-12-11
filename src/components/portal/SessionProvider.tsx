@@ -9,10 +9,15 @@ import { mn } from "@/locales/mn";
 // Нэвтэрсэн хэрэглэгчийн session: бүх route-д нэг (root layout-д байрлана).
 // Токен localStorage-д 7 хоног хадгалагдана; хуудас ачаалахад /winter/me-ээр шалгана.
 
+export type WrapUp = { title: string; value: string; people: string[] };
+
 export type Profile = {
   name: string; company: string; hiredOn: string | null; highlights: string[];
   /** Админд зөвхөн нууц үг тохируулах дэлгэц (/admin) харагдана */
   admin?: boolean;
+  department?: string;
+  position?: string;
+  wrapUps?: WrapUp[];
 };
 
 export const sessionKey = "newYearSession";

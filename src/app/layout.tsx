@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import { Caveat, Lobster, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import SessionProvider from "@/components/portal/SessionProvider";
 import "./globals.css";
 
@@ -16,6 +16,22 @@ const jakarta = Plus_Jakarta_Sans({
   weight: ["600", "700", "800"],
   variable: "--font-jakarta",
   display: "swap",
+});
+
+// Recap-ийн төгсгөлийн "Баярлалаа" слайд: монгол Ө/Ү-д cyrillic-ext хэрэгтэй; бусад хуудсанд preload хийхгүй
+const lobster = Lobster({
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  weight: "400",
+  variable: "--font-festive",
+  display: "swap",
+  preload: false,
+});
+const caveat = Caveat({
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  weight: ["600"],
+  variable: "--font-hand",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -38,7 +54,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="mn" className={`${manrope.variable} ${jakarta.variable} h-full antialiased`}>
+    <html lang="mn" className={`${manrope.variable} ${jakarta.variable} ${lobster.variable} ${caveat.variable} h-full antialiased`}>
       <body className="min-h-full"><SessionProvider>{children}</SessionProvider></body>
     </html>
   );

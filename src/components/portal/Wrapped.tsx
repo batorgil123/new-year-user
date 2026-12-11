@@ -5,12 +5,24 @@ import PixelIcon from "@/components/city/PixelIcon";
 import { noBreak, Sample, tenure, tenureMonths } from "./profile";
 import { LitTitle, Moon, Props } from "./ShowSet";
 import { debutSeason, seasons } from "./seasons";
+import type { WrapUp } from "./SessionProvider";
 import styles from "./new-year.module.css";
 
 function Dialog({ children, title, close, variant }: { children: ReactNode; title: string; close?: () => void; variant?: "wrapped" }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className={[styles.dialog, variant && styles[`${variant}Dialog`]].filter(Boolean).join(" ")} onCancel={(event) => { event.preventDefault(); close?.(); }}>
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close; });
+  useEffect(() => {
+    // showModal() биш show(): modal нь browser-ийн top layer-т гарч route-ийн хөшгийг (CityShell)
+    // дардаг. Энгийн dialog нь z-index-ээр хөшгөөс доор үлдэж, хөшиг нээгдэхэд ард нь харагдана.
+    ref.current?.show();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && closeRef.current) { event.preventDefault(); closeRef.current(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return <dialog ref={ref} aria-modal="true" className={[styles.dialog, variant && styles[`${variant}Dialog`]].filter(Boolean).join(" ")}>
     {(title || close) && <header className={styles.dialogHead}>
       {title && <h2>{title}</h2>}
       {close && <button className={styles.iconBtn} aria-label="Хаах" onClick={close}><PixelIcon name="close" size={18} /></button>}
@@ -73,16 +85,16 @@ function StatText({ text, active }: { text: string; active: boolean }) {
   return <>{text.slice(0, match.index)}<b className={styles.statNumber}><CountUp to={Number(match[1])} active={active} /></b>{text.slice(match.index + match[1].length)}</>;
 }
 
-export default function Wrapped({ name, table, hiredOn, highlights, sample, close }: {
-  name: string; table: number | null; hiredOn: string; highlights: string[]; sample: boolean; close: () => void;
+export default function Wrapped({ name, table, hiredOn, highlights, sample, company, department, position, wrapUps = [], close }: {
+  name: string; table: number | null; hiredOn: string; highlights: string[]; sample: boolean; company: string; department?: string; position?: string; wrapUps?: WrapUp[]; close: () => void;
 }) {
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const months = tenureMonths(hiredOn);
   const debut = debutSeason(hiredOn);
-  // Нээлт · тусгай зочин · Season 1–5 · curtain call · хуваалцах карт
-  const total = seasons.length + 4;
+  // Нээлт · тусгай зочин · Season 1–5 · баярлалаа · хуваалцах карт
+  const total = seasons.length + wrapUps.length + 4;
   const grow = (i: number) => Math.min(5, Math.max(1, i - 1));
 
   useEffect(() => {
@@ -96,7 +108,7 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, clos
   }, []);
 
   async function share() {
-    const text = `${name}: MCSTechNight Show, Season 5-ийн тусгай зочин. TechPack-д ${tenure(hiredOn)}, Season ${debut}-ээс хойш. ✦`;
+    const text = `${name}: MCSTechNight Show, Season 5-ийн тусгай зочин. ${company}-д ${tenure(hiredOn)}, Season ${debut}-ээс хойш. ✦`;
     try {
       if (navigator.share) await navigator.share({ title: "MCSTechNight Show · Season 5", text });
       else { await navigator.clipboard.writeText(text); setCopied(true); }
@@ -131,7 +143,8 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, clos
           {months % 12 > 0 && <><CountUp to={months % 12} active={active === 1} /> сар</>}
           {months === 0 && "1 сараас бага"}
         </strong>
-        <p>{hiredOn}-нээс хойш TechPack-ийн тайзан дээр</p>
+        {(department || position) && <p>{[department, position].filter(Boolean).join(" · ")}</p>}
+        <p>{hiredOn}-нээс хойш {company}-ийн тайзан дээр</p>
       </>)}
       {seasons.map((s, k) => slide(k + 2, <>
         <p className={styles.kicker}>Season {s.n} · {s.year} {s.sample && <Sample />}</p>
@@ -139,15 +152,21 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, clos
         {s.n === debut && <span className={styles.debut}>Таны анхны улирал ✦</span>}
         {s.n < debut && <span className={styles.offStage}>Та энэ улиралд хараахан ирээгүй байсан</span>}
         <ul className={styles.seasonList}>{s.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
-        {s.n === seasons.length && <>
+        {s.n === seasons.length && highlights.length > 0 && <>
           <p className={styles.kicker}>Таны энэ улирал {sample && <Sample />}</p>
           <ul className={styles.seasonList} data-mine>{highlights.map((text, i) => <li key={i}><StatText text={text} active={active === k + 2} /></li>)}</ul>
         </>}
       </>))}
+      {wrapUps.map(({ title, value, people }, index) => slide(seasons.length + 2 + index, <>
+        <p className={styles.kicker}>{title}</p>
+        <strong className={styles.seasonTitle}>{value}</strong>
+        {people.length > 0
+          ? <ul className={styles.seasonList}>{people.map((person, i) => <li key={i}>{person}</li>)}</ul>
+          : <p>Тантай ижил хүн энэ бүлэгт алга.</p>}
+      </>))}
       {slide(total - 2, <>
-        <p className={styles.kicker}>Curtain call</p>
-        <strong className={styles.seasonTitle}>Баярлалаа, {noBreak(name)}!</strong>
-        <p>Энэ улирлын тусгай зочин бол та. Season 6-д дахин уулзъя ✦</p>
+        <strong className={styles.farewellTitle}>Баярлалаа, {noBreak(name)}!</strong>
+        <p className={styles.farewellNote}>Ирэх жил дахин уулзацгаая ✦</p>
         <Props />
       </>, "call")}
       {slide(total - 1, <div className={styles.shareCard}>

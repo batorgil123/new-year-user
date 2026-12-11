@@ -33,15 +33,25 @@ export function splitTime(seconds: number) {
   return [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60] as const;
 }
 
-// NumberFlow маягийн гүйдэг цифр
-function RollingNumber({ value }: { value: number }) {
+// Нисдэг хуудастай (split-flap) цифр: хуучин дээд хагас доош унаж, шинэ доод хагас эргэж буудаг
+function FlipDigit({ digit }: { digit: string }) {
+  const [state, setState] = useState({ cur: digit, prev: digit, n: 0 });
+  if (state.cur !== digit) setState({ cur: digit, prev: state.cur, n: state.n + 1 });
+  const { cur, prev, n } = state;
+  const moving = n > 0 && prev !== cur;
+  return <span className={styles.flap}>
+    <span className={`${styles.flapHalf} ${styles.flapTop}`}><span>{cur}</span></span>
+    <span className={`${styles.flapHalf} ${styles.flapBottom}`}><span>{cur}</span></span>
+    {moving && <span key={`o${n}`} className={`${styles.flapHalf} ${styles.flapBottom} ${styles.flapOld}`}><span>{prev}</span></span>}
+    {moving && <span key={`t${n}`} className={`${styles.flapHalf} ${styles.flapTop} ${styles.flapFall}`}><span>{prev}</span></span>}
+    {moving && <span key={`b${n}`} className={`${styles.flapHalf} ${styles.flapBottom} ${styles.flapRise}`}><span>{cur}</span></span>}
+  </span>;
+}
+
+function FlipNumber({ value }: { value: number }) {
   const digits = String(value).padStart(2, "0").split("");
-  return <span className={styles.roll} aria-hidden="true">
-    {digits.map((digit, i) => <span key={digits.length - i} className={styles.rollDigit}>
-      <span className={styles.rollTrack} style={{ transform: `translateY(${-Number(digit) * 10}%)` }}>
-        {Array.from({ length: 10 }, (_, n) => <span key={n}>{n}</span>)}
-      </span>
-    </span>)}
+  return <span className={styles.flipNum} aria-hidden="true">
+    {digits.map((digit, i) => <FlipDigit key={digits.length - i} digit={digit} />)}
   </span>;
 }
 
@@ -54,7 +64,7 @@ export function BigCountdown({ seconds, doneText = "ШИНЭ ОНЫ МЭНД!", 
   if (seconds === 0) return <p className={styles.happy} role="status">{doneText}</p>;
   return <div className={styles.countBig} role="timer" aria-label={label}>
     {units.map((value, i) => <div key={names[i]}>
-      <strong aria-label={seconds === null ? "–" : String(value)}>{seconds === null ? "––" : <RollingNumber value={value} />}</strong>
+      <strong aria-label={seconds === null ? "–" : String(value)}>{seconds === null ? "––" : <FlipNumber value={value} />}</strong>
       <span>{names[i]}</span>
     </div>)}
   </div>;

@@ -26,9 +26,15 @@ export function Applause({ label = "APPLAUSE" }: { label?: string }) {
   return <div className={styles.applause} role="status">{label}</div>;
 }
 
-// Сегмент рүү орох/гарах хөшиг (< 600ms). Хөдөлгөөн багасгах горимд энгийн fade.
-export function Curtain() {
-  return <div className={styles.curtain} data-fade aria-hidden="true"><i /><i /></div>;
+export type CurtainPhase = "close" | "wait" | "open";
+
+// Route солих хөшиг: close (хаагдана) → wait (шинэ хуудас render болтол хаалттай, удвал гэрэлтэх цэгүүд)
+// → open (нээгдэнэ). Үе шатыг CityShell удирдана. Хөдөлгөөн багасгах горимд энгийн fade.
+export function Curtain({ phase }: { phase: CurtainPhase }) {
+  return <div className={styles.curtain} data-phase={phase} data-fade aria-hidden="true">
+    <i /><i />
+    <b className={styles.curtainWait}><span /><span /><span /></b>
+  </div>;
 }
 
 export function Sweep() {

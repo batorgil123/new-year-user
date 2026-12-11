@@ -16,8 +16,8 @@ const mockHighlights = [
 export function recapData(profile: Profile) {
   return {
     hiredOn: profile.hiredOn || mockHiredOn,
-    highlights: profile.highlights.length ? profile.highlights : mockHighlights,
-    sample: !profile.hiredOn || !profile.highlights.length,
+    highlights: (profile.wrapUps || profile.highlights.length) ? profile.highlights : mockHighlights,
+    sample: !profile.hiredOn || (!profile.wrapUps && !profile.highlights.length),
   };
 }
 

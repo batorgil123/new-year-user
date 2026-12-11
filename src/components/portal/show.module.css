@@ -150,12 +150,18 @@
   }
 }
 
-/* ---------- Хөшиг шилжилт (< 600ms) ---------- */
+/* ---------- Route солих хөшиг: close → wait → open (ShowSet Curtain) ---------- */
 .curtain {
   position: absolute;
   inset: 0;
   z-index: 45;
   pointer-events: none;
+}
+
+/* Хаагдаж/хүлээж байхад товч дарагдахгүй (давхар шилжилт гарахгүй) */
+.curtain[data-phase="close"],
+.curtain[data-phase="wait"] {
+  pointer-events: auto;
 }
 
 .curtain i {
@@ -165,14 +171,26 @@
   width: 51%;
   background: var(--drape);
   box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
-  transform: translateX(-102%);
-  animation: curtainL 0.56s cubic-bezier(0.6, 0, 0.3, 1);
 }
 
-.curtain i:last-child {
+.curtain i + i {
   right: 0;
-  transform: translateX(102%);
-  animation-name: curtainR;
+}
+
+.curtain[data-phase="close"] i {
+  animation: curtainCloseL 0.28s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+.curtain[data-phase="close"] i + i {
+  animation-name: curtainCloseR;
+}
+
+.curtain[data-phase="open"] i {
+  animation: curtainOpenL 0.32s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+.curtain[data-phase="open"] i + i {
+  animation-name: curtainOpenR;
 }
 
 .curtain i::after {
@@ -185,18 +203,50 @@
   background: repeating-linear-gradient(90deg, var(--gold) 0 4px, #c9773a 4px 8px);
 }
 
-@keyframes curtainL {
-  0% { transform: translateX(-102%); }
-  45%,
-  55% { transform: translateX(0); }
-  100% { transform: translateX(-102%); }
+@keyframes curtainCloseL { from { transform: translateX(-102%); } to { transform: translateX(0); } }
+@keyframes curtainCloseR { from { transform: translateX(102%); } to { transform: translateX(0); } }
+@keyframes curtainOpenL { from { transform: translateX(0); } to { transform: translateX(-102%); } }
+@keyframes curtainOpenR { from { transform: translateX(0); } to { transform: translateX(102%); } }
+
+/* Шинэ хуудас удаж байвал (≈0.3s-ээс) хөшгийн голд алтан цэгүүд гэрэлтэнэ */
+.curtainWait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
 }
 
-@keyframes curtainR {
-  0% { transform: translateX(102%); }
-  45%,
-  55% { transform: translateX(0); }
-  100% { transform: translateX(102%); }
+.curtain[data-phase="wait"] .curtainWait {
+  animation: curtainWaitIn 0.25s ease 0.3s forwards;
+}
+
+.curtainWait span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 12px rgba(232, 181, 74, 0.8);
+  animation: curtainDot 0.9s ease-in-out infinite;
+}
+
+.curtainWait span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.curtainWait span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes curtainWaitIn { to { opacity: 1; } }
+
+@keyframes curtainDot {
+  0%,
+  80%,
+  100% { opacity: 0.45; transform: scale(0.6); }
+  40% { opacity: 1; transform: scale(1); }
 }
 
 /* Сегмент нээгдэхэд гэрлийн зурвас гүйнэ */
@@ -467,7 +517,14 @@
 @media (prefers-reduced-motion: reduce) {
   .curtain {
     background: var(--sky-0);
-    animation: fadeThrough 0.4s ease forwards !important;
+  }
+
+  .curtain[data-phase="close"] {
+    animation: curtainFadeIn 0.15s ease both !important;
+  }
+
+  .curtain[data-phase="open"] {
+    animation: curtainFadeOut 0.2s ease both !important;
   }
 
   .curtain i,
@@ -498,12 +555,8 @@
   }
 }
 
-@keyframes fadeThrough {
-  0% { opacity: 0; }
-  45%,
-  55% { opacity: 1; }
-  100% { opacity: 0; }
-}
+@keyframes curtainFadeIn { from { opacity: 0; } }
+@keyframes curtainFadeOut { to { opacity: 0; } }
 
 @keyframes splashFade {
   to {

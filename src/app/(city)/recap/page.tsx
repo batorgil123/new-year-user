@@ -11,5 +11,5 @@ export default function RecapPage() {
   const { home } = useCity();
   if (!profile) return null;
   const { hiredOn, highlights, sample } = recapData(profile);
-  return <Wrapped name={profile.name} table={table} hiredOn={hiredOn} highlights={highlights} sample={sample} close={() => home("hall")} />;
+  return <Wrapped name={profile.name} table={table} hiredOn={hiredOn} highlights={highlights} sample={sample} company={profile.company} department={profile.department} position={profile.position} wrapUps={profile.wrapUps} close={() => home("hall")} />;
 }

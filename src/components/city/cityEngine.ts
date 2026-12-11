@@ -642,7 +642,7 @@ export class CityEngine {
   }
 
   private buildSnow() {
-    const count = 700; // < 1000
+    const count = 450; // бага зэрэг цөөн (өмнө нь 700)
     const pos = new Float32Array(count * 3);
     this.snowSpeed = new Float32Array(count);
     for (let i = 0; i < count; i++) {

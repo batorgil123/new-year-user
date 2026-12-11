@@ -15,6 +15,40 @@ import styles from "./new-year.module.css";
 // Имэйл → "Үргэлжлүүлэх" → шинэ хэрэглэгч бол нууц үг үүсгэнэ, бусад нь нууц үгээрээ нэвтэрнэ.
 // Амжилттай бол CityShell `?next=` (эсвэл нүүр) руу шилжүүлнэ.
 
+// "Имэйл сануулах": зөвхөн имэйлийг энэ төхөөрөмжийн localStorage-д хадгална (нууц үгийг хэзээ ч үгүй).
+// Амжилттай нэвтэрсний дараа л хадгална; гарахад (logout) устахгүй.
+const rememberKey = "newYearRememberEmail";
+
+function rememberedEmail() {
+  try { return localStorage.getItem(rememberKey) ?? ""; } catch { return ""; }
+}
+
+function saveRemembered(email: string | null) {
+  try {
+    if (email) localStorage.setItem(rememberKey, email);
+    else localStorage.removeItem(rememberKey);
+  } catch { /* localStorage хаалттай */ }
+}
+
+// Нууц үгийн алхам гарахад имэйл+нууц үгийн хэсэг рүү зөөлөн, бага зэрэг удаан гүйлгэнэ
+const SCROLL_MS = 750;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function scrollToForm(body: HTMLElement, form: HTMLElement) {
+  const max = body.scrollHeight - body.clientHeight;
+  const to = Math.min(max, Math.max(0, body.scrollTop + form.getBoundingClientRect().top - body.getBoundingClientRect().top));
+  const from = body.scrollTop;
+  if (Math.abs(to - from) < 2) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { body.scrollTop = to; return; }
+  const start = performance.now();
+  const tick = (now: number) => {
+    const p = Math.min(1, (now - start) / SCROLL_MS);
+    body.scrollTop = from + (to - from) * easeInOut(p);
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 // Имэйлээр нэвтрэх товчны дугтуйн тэмдэг
 function MailMark() {
   return <svg className={styles.mailMark} viewBox="0 0 24 24" aria-hidden="true">
@@ -35,12 +69,16 @@ function loginError(reason: unknown) {
 export default function LoginForm() {
   const { startSession, restoreError } = useSession();
   const { party } = useCity();
-  const [email, setEmail] = useState("");
+  // LoginForm зөвхөн browser дээр (session шалгасны дараа) render болдог тул localStorage-ийг шууд уншина
+  const [email, setEmail] = useState(rememberedEmail);
+  const [remember, setRemember] = useState(() => !!rememberedEmail());
   const [step, setStep] = useState<EmailCheck["next"] | null>(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [testUsers, setTestUsers] = useState<{ id: string; name: string; email: string }[] | null>(null);
   const [showTestUsers, setShowTestUsers] = useState(false);
   const [error, setError] = useState(restoreError);
@@ -53,6 +91,13 @@ export default function LoginForm() {
     return () => { active = false; };
   }, []);
 
+  // Нууц үгийн алхам гарсны дараа (DOM-д орсон үед): focus (гүйлгэлтгүй) + зөөлөн гүйлгэлт
+  useEffect(() => {
+    if (!step) return;
+    passwordInput.current?.focus({ preventScroll: true });
+    if (body.current && form.current) scrollToForm(body.current, form.current);
+  }, [step]);
+
   /** Алхам 1: имэйл шинэ үү (нууц үг үүсгэнэ) эсвэл нууц үгтэй юу (нэвтэрнэ) */
   async function checkEmail() {
     if (working) return;
@@ -61,7 +106,6 @@ export default function LoginForm() {
     try {
       const { next } = await apiPost<EmailCheck>("/auth/check", { email: email.trim() });
       setStep(next); setPassword(""); setConfirm("");
-      window.setTimeout(() => passwordInput.current?.focus(), 0);
     } catch (reason) { setError(loginError(reason)); }
     finally { setWorking(false); }
   }
@@ -77,6 +121,7 @@ export default function LoginForm() {
     try {
       const path = step === "register" ? "/auth/register" : "/auth/login";
       await startSession(await apiPost<PortalSession>(path, { email: email.trim(), password }));
+      saveRemembered(remember ? email.trim().toLowerCase() : null);
     } catch (reason) {
       // Хэн нэгэн яг энэ хооронд нууц үг үүсгэсэн бол нэвтрэх алхам руу шилжинэ
       if (reason instanceof ApiError && reason.status === 409) setStep("login");
@@ -97,7 +142,14 @@ export default function LoginForm() {
     catch (reason) { setError(loginError(reason)); setWorking(false); }
   }
 
-  return <section className={styles.login} aria-labelledby="login-title">
+  // Имэйлийн алхамд имэйлийн доор, нууц үгийн алхамд нууц үгийн доор
+  const rememberBox = <label className={styles.remember}>
+    <input type="checkbox" checked={remember}
+      onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) saveRemembered(null); }} />
+    {mn.login.remember}
+  </label>;
+
+  return <section className={styles.login} aria-labelledby="login-title"><div ref={body} className={styles.loginBody}>
     <div className={styles.loginHead}>
       <p className={styles.kicker}>{mn.login.kicker}</p>
       <Image className={styles.logo} src="/techpack-logo-white.png" alt="TechPack" width={120} height={46} priority />
@@ -106,17 +158,18 @@ export default function LoginForm() {
     <p className={styles.countLabel}>{mn.show.countdown}</p>
     <BigCountdown seconds={party} doneText={mn.show.started} label={mn.show.countdown} />
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    <form className={styles.form} noValidate
+    <form ref={form} className={styles.form} noValidate
       onSubmit={(e) => { e.preventDefault(); void (step ? submitPassword() : checkEmail()); }}>
       <label htmlFor="login-email">{mn.login.emailLabel}</label>
       <input id="login-email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
         placeholder={mn.login.emailPlaceholder} value={email} readOnly={!!step}
         onChange={(e) => { setEmail(e.target.value); setError(""); }} />
-      {!step ? (
+      {!step ? <>
+        {rememberBox}
         <button type="submit" className={styles.primary} disabled={working || !email.trim()}>
           <MailMark />{working ? mn.login.checking : mn.login.next}
         </button>
-      ) : <>
+      </> : <>
         {step === "register" && <p className={styles.loginNote} aria-live="polite">{mn.login.newUser}</p>}
         <label htmlFor="login-password">{step === "register" ? mn.login.newPasswordLabel : mn.login.passwordLabel}</label>
         <div className={styles.passwordField}>
@@ -132,6 +185,7 @@ export default function LoginForm() {
           <input id="login-confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={8} value={confirm}
             onChange={(e) => { setConfirm(e.target.value); setError(""); }} />
         </>}
+        {rememberBox}
         <button type="submit" className={styles.primary}
           disabled={working || !password || (step === "register" && !confirm)}>
           {working ? mn.login.signingIn : step === "register" ? mn.login.create : mn.login.signIn}
@@ -154,5 +208,5 @@ export default function LoginForm() {
         </li>)}
       </ul>}
     </div>}
-  </section>;
+  </div></section>;
 }

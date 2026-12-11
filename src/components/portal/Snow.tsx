@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import styles from "./snow.module.css";
 
 // Унаж буй цас — портал болон Deco My Tree хоёуланд
-const snowflakes = Array.from({ length: 34 }, (_, i) => ({
+const snowflakes = Array.from({ length: 22 }, (_, i) => ({
   left: `${(i * 37 + 11) % 100}%`,
   size: 3 + (i * 7) % 4,
   duration: `${9 + (i * 13) % 11}s`,

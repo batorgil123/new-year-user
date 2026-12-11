@@ -6,7 +6,7 @@ import { mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
 import styles from "./password-admin.module.css";
 
-// Админы ганц дэлгэц: хэрэглэгчийг имэйлээр хайж олоод нууц үгийг нь тохируулж өгнө.
+// Админы ганц дэлгэц: хэрэглэгчийг имэйлээр хайж олоод нэр, нууц үгийг нь тохируулж өгнө.
 // Эрхийг сервер хүсэлт бүрт шалгана (AdminGuard).
 
 const t = mn.passwordAdmin;
@@ -27,6 +27,10 @@ export default function PasswordAdmin({ token, onLogout }: { token: string; onLo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [name, setName] = useState("");
+  const [nameBusy, setNameBusy] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [nameDone, setNameDone] = useState("");
   const passwordInput = useRef<HTMLInputElement>(null);
 
   // Бичих зогсонгуут (300ms) хайна; хуучин хариу шинийг дарахгүй
@@ -46,7 +50,23 @@ export default function PasswordAdmin({ token, onLogout }: { token: string; onLo
 
   function pick(user: Found) {
     setPicked(user); setPassword(""); setError(""); setDone("");
+    setName(user.name); setNameError(""); setNameDone("");
     window.setTimeout(() => passwordInput.current?.focus(), 0);
+  }
+
+  async function saveName() {
+    if (!picked || nameBusy) return;
+    const clean = name.trim().replace(/\s+/g, " ");
+    if (!clean || clean.length > 60) { setNameError(t.nameInvalid); return; }
+    setNameBusy(true); setNameError(""); setNameDone("");
+    try {
+      const r = await apiPost<{ ok: true; name: string }>(`/admin/users/${encodeURIComponent(picked.id)}/name`, { name: clean }, token);
+      setName(r.name);
+      setNameDone(t.nameSaved(r.name));
+      setPicked({ ...picked, name: r.name });
+      setResults((list) => list && list.map((u) => (u.id === picked.id ? { ...u, name: r.name } : u)));
+    } catch (e) { setNameError(message(e)); }
+    finally { setNameBusy(false); }
   }
 
   async function save() {
@@ -93,11 +113,23 @@ export default function PasswordAdmin({ token, onLogout }: { token: string; onLo
                   </button>
                 </li>)}
               </ul>}
-      </> : <form className={portal.form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      </> : <div className={styles.picked}>
         <div className={styles.person}>
           <strong>{picked.email}</strong>
           <small>{picked.name} · {picked.hasPassword ? t.hasPassword : t.noPassword}</small>
         </div>
+        <form className={portal.form} noValidate onSubmit={(e) => { e.preventDefault(); void saveName(); }}>
+          <label htmlFor="pw-admin-name">{t.nameLabel}</label>
+          <input id="pw-admin-name" type="text" autoComplete="off" maxLength={60}
+            value={name} onChange={(e) => { setName(e.target.value); setNameError(""); setNameDone(""); }} />
+          {nameError && <p role="alert" className={portal.error}>{nameError}</p>}
+          {nameDone && <p role="status" className={styles.done}>{nameDone}</p>}
+          <button type="submit" className={portal.secondary}
+            disabled={nameBusy || !name.trim() || name.trim().replace(/\s+/g, " ") === picked.name}>
+            {nameBusy ? t.saving : t.saveName}
+          </button>
+        </form>
+        <form className={portal.form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {done ? <p role="status" className={styles.done}>{done}</p> : <>
           <label htmlFor="pw-admin-password">{t.newPassword}</label>
           <div className={portal.passwordField}>
@@ -110,9 +142,10 @@ export default function PasswordAdmin({ token, onLogout }: { token: string; onLo
           {error && <p role="alert" className={portal.error}>{error}</p>}
           <button type="submit" className={portal.primary} disabled={busy || !password}>{busy ? t.saving : t.save}</button>
         </>}
-        <button type="button" className={portal.secondary} disabled={busy}
+        </form>
+        <button type="button" className={portal.secondary} disabled={busy || nameBusy}
           onClick={() => { setPicked(null); setPassword(""); setError(""); }}>{t.back}</button>
-      </form>}
+      </div>}
     </section>
   </main>;
 }

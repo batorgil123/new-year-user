@@ -11,7 +11,7 @@ import { mn } from "@/locales/mn";
 import { newYear, pad, showStart, splitTime, useCountdown } from "./Countdown";
 import { featureById, featureForPath, features, labels, safeNext, snowPaths } from "./routes";
 import { sessionKey, useSession } from "./SessionProvider";
-import { Curtain, LitTitle, Splash, StageFrame, Sweep } from "./ShowSet";
+import { Curtain, LitTitle, Splash, StageFrame, Sweep, type CurtainPhase } from "./ShowSet";
 import Snow from "./Snow";
 import styles from "./new-year.module.css";
 
@@ -24,6 +24,12 @@ const CityScene = dynamic(() => import("@/components/city/CityScene"), {
 });
 
 const splashKey = "mcstnSplashSeen";
+
+// Хөшиг: хаагдана → (хаагдсан үед) route солино → шинэ хуудас render болж зурагдтал хүлээнэ → нээгдэнэ
+const CLOSE_MS = 280;
+const OPEN_MS = 320;
+/** Route хэзээ ч ирэхгүй бол (алдаа, redirect) хөшиг гацахгүй */
+const MAX_WAIT_MS = 8000;
 
 type CityValue = {
   /** Хотод тодорсон барилга: route-ийн барилга, нүүрэн дээр хэрэглэгчийн сонгосон */
@@ -75,8 +81,10 @@ export default function CityShell({ children }: { children: ReactNode }) {
   const [sound, setSound] = useState(false);
   const [midnightKey, setMidnightKey] = useState(0);
   const [splash, setSplash] = useState(true);
-  const [curtainKey, setCurtainKey] = useState(0);
-  const swapTimer = useRef(0);
+  const [curtain, setCurtain] = useState<{ key: number; phase: CurtainPhase } | null>(null);
+  const curtainTimer = useRef(0);
+  /** Хүлээж буй route (pathname); тэр нь render болмогц хөшиг нээгдэнэ */
+  const pending = useRef<string | null>(null);
   const soundRef = useRef(sound);
   const pathRef = useRef(pathname);
   // Гарах үед /login руу шилжих хүртэл "нэвтрээгүй" redirect-ийг (`?next=`-тэй) алгасна
@@ -114,15 +122,39 @@ export default function CityShell({ children }: { children: ReactNode }) {
     setSplash(false);
   }
 
-  // Хөшиг хаагдсан агшинд (≈250ms) route-ийг солино
-  const withCurtain = useCallback((swap: () => void) => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setCurtainKey((k) => k + 1);
-    window.clearTimeout(swapTimer.current);
-    swapTimer.current = window.setTimeout(swap, reduced ? 180 : 250);
+  const curtainAfter = useCallback((ms: number, next: () => void) => {
+    window.clearTimeout(curtainTimer.current);
+    curtainTimer.current = window.setTimeout(next, ms);
   }, []);
 
-  const go = useCallback((path: string) => withCurtain(() => router.push(path)), [withCurtain, router]);
+  const openCurtain = useCallback(() => {
+    pending.current = null;
+    setCurtain((c) => c && { ...c, phase: "open" });
+    curtainAfter(OPEN_MS, () => setCurtain(null));
+  }, [curtainAfter]);
+
+  const go = useCallback((path: string) => {
+    const to = path.split(/[?#]/)[0];
+    // Хаагдаж/хүлээж байгаа хөшгийг дахин эхлүүлэхгүй, зөвхөн очих газрыг солино
+    setCurtain((c) => (c && c.phase !== "open" ? c : { key: (c?.key ?? 0) + 1, phase: "close" }));
+    curtainAfter(CLOSE_MS, () => {
+      if (to === pathRef.current) { openCurtain(); return; }
+      pending.current = to;
+      setCurtain((c) => c && { ...c, phase: "wait" });
+      router.push(path);
+      curtainAfter(MAX_WAIT_MS, openCurtain);
+    });
+  }, [curtainAfter, openCurtain, router]);
+
+  // Шинэ route-ийн хуудас DOM-д орсны дараа 2 frame хүлээж (зурагдсан байх), хөшгийг нээнэ
+  useEffect(() => {
+    if (pending.current !== pathname) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(openCurtain); });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, [pathname, openCurtain]);
+
+  useEffect(() => () => window.clearTimeout(curtainTimer.current), []);
   const open = useCallback((id: BuildingId) => { setPicked(id); go(featureById[id].path); }, [go]);
   const home = useCallback((id: BuildingId | null = null) => { setPicked(id); go("/"); }, [go]);
 
@@ -192,7 +224,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
         </nav>}
         {signedIn && session && !preview && <DevPanel token={session.token} email={session.user.email} sessionKey={sessionKey} />}
       </>}
-      {curtainKey > 0 && <Curtain key={curtainKey} />}
+      {curtain && <Curtain key={curtain.key} phase={curtain.phase} />}
       {splash && <Splash onDone={endSplash} />}
     </main>
   </CityContext.Provider>;
