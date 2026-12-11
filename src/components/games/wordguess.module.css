@@ -5,32 +5,20 @@
   scroll-margin-top: 8px;
 }
 
-.hint {
+/* Tries used, above the board */
+.tries {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(5, 10, 26, 0.45);
-  color: var(--warm);
-  font: 600 15px/1.35 var(--body);
-}
-
-.hint p {
-  flex: 1;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
   margin: 0;
+  color: var(--muted);
+  font: 600 15px var(--body);
 }
 
-.hint strong {
+.tries strong {
   color: var(--gold);
   font: 700 22px var(--display);
-  white-space: nowrap;
-}
-
-.hint span {
-  margin-right: 8px;
-  color: var(--gold);
-  font-weight: 800;
 }
 
 .board {
@@ -102,34 +90,43 @@
 }
 .note[data-tone="bad"] { color: #ff8a8f; }
 
-/* Full card width: the card's 14px padding is pulled back so keys get every pixel */
+/* Like the NYT Wordle keyboard: keys stretch to fill each row, one gap everywhere.
+   Full card width: the card's padding is pulled back so keys get every pixel. */
 .keyboard {
-  display: grid;
-  gap: 6px;
+  --gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
   margin-inline: -10px;
 }
 
 .keyRow {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 3px;
+  display: flex;
+  gap: var(--gap);
 }
 
 .key {
-  min-height: 46px;
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  min-height: 48px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: rgba(255, 241, 214, 0.9);
   box-shadow: 0 2px 0 rgba(5, 10, 26, 0.5);
   color: var(--sky-0);
   font: 800 17px var(--body);
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
+/* ⌫: one and a half keys wide, with a bigger icon */
 .key[data-wide] {
-  font-size: 20px;
+  flex-grow: 1.5;
 }
 
 .key[data-mark] {

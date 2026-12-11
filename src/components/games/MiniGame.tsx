@@ -9,7 +9,7 @@ import {
   formatNumber, miniMove, miniStart, miniState, miniSubmit, refreshGames,
   type BoatMove, type BoatProgress,
   type ConnectionsData, type ConnectionsProgress, type DominoPlacement, type DominoPuzzle, type MiniState,
-  type UnblockMove, type UnblockPuzzle, type WordGuessData, type WordGuessProgress,
+  type UnblockMove, type UnblockPuzzle, type WordGuessProgress,
 } from "@/lib/games";
 import { gameNames, mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
@@ -239,7 +239,7 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
   </section>;
 
   if (state?.phase === "playing" && game === "wordguess" && state.data && guessed) body = <section className={styles.card}>
-    <WordGuess data={state.data as WordGuessData} progress={guessed} busy={busy} onGuess={onGuess}
+    <WordGuess progress={guessed} busy={busy} onGuess={onGuess}
       devWord={state.devSolution?.word} />
   </section>;
 

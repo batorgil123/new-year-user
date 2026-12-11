@@ -5,14 +5,17 @@
   gap: 10px;
 }
 
-/* The domino under the finger while dragging */
+/* The lifted domino under the finger; Dominoes moves it with translate3d */
 .ghost {
   position: absolute;
   z-index: 20;
+  top: 0;
+  left: 0;
   display: grid;
   pointer-events: none;
-  filter: drop-shadow(0 10px 14px rgba(3, 8, 22, 0.6));
-  transform: scale(1.04);
+  filter: drop-shadow(0 12px 14px rgba(3, 8, 22, 0.6));
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 /* Cells a dragged domino would cover */
@@ -25,10 +28,17 @@
   border: 2px dashed #ff6b74;
 }
 
+/* Out under the finger: its place stays, empty */
 .placed[data-lifted],
 .trayItem[data-lifted] {
-  opacity: 0.25;
+  opacity: 0;
 }
+
+/* A placed domino with no room to turn */
+.placed[data-shake="0"] { animation: shake0 0.3s ease; }
+.placed[data-shake="1"] { animation: shake1 0.3s ease; }
+@keyframes shake0 { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes shake1 { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
 .board {
   --cell: min(58px, calc((100vw - 84px) / 5));
@@ -190,19 +200,33 @@
   cursor: default;
 }
 
+/* A fixed grid of square slots, one per domino: nothing reflows when one turns or leaves */
 .tray {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 76px));
   justify-content: center;
-  gap: 10px;
-  min-height: 64px;
+  gap: 8px;
 }
 
-.trayItem {
+.slot {
   display: grid;
-  width: 88px;
-  height: 46px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(5, 10, 26, 0.3);
+}
+
+.slot[data-empty] {
+  outline: 1px dashed rgba(255, 241, 214, 0.25);
+  outline-offset: -1px;
+}
+
+/* Lies flat in the slot and turns in place: 90% of the slot long, so any turn fits */
+.trayItem {
+  --lift: 0px;
+  display: grid;
+  width: 90%;
+  height: 45%;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -212,17 +236,12 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  transform: translateY(var(--lift)) rotate(calc(var(--turns, 0) * 90deg));
   transition: transform 0.15s ease;
 }
 
-.trayItem:has([data-dir="1"]),
-.trayItem:has([data-dir="3"]) {
-  width: 46px;
-  height: 88px;
-}
-
 .trayItem[data-selected] {
-  transform: translateY(-4px);
+  --lift: -4px;
   border-radius: 12px;
   box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(232, 181, 74, 0.7);
 }
@@ -265,5 +284,8 @@
 @media (prefers-reduced-motion: reduce) {
   .trayItem {
     transition: none;
+  }
+  .placed[data-shake] {
+    animation: none;
   }
 }

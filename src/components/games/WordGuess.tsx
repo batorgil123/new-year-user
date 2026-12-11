@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LetterMark, MiniState, WordGuessData, WordGuessProgress } from "@/lib/games";
+import type { LetterMark, MiniState, WordGuessProgress } from "@/lib/games";
 import { mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
 import styles from "./wordguess.module.css";
@@ -36,6 +36,15 @@ export function WordBoard({ progress, typing = "", fresh, played }: {
   </div>;
 }
 
+/** The ⌫ key: an outline "delete" arrow, bigger than a letter */
+function EraseIcon() {
+  return <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M21 5H9l-6 7 6 7h12z" />
+    <path d="M17 9.5l-5 5M12 9.5l5 5" />
+  </svg>;
+}
+
 /** One example row for the how-to screen. */
 export function ExampleRow() {
   return <div className={styles.row}>
@@ -44,8 +53,7 @@ export function ExampleRow() {
   </div>;
 }
 
-export default function WordGuess({ data, progress, devWord, busy, onGuess }: {
-  data: WordGuessData;
+export default function WordGuess({ progress, devWord, busy, onGuess }: {
   progress: WordGuessProgress;
   /** Developer mode "show answer" only */
   devWord?: string;
@@ -110,10 +118,9 @@ export default function WordGuess({ data, progress, devWord, busy, onGuess }: {
 
   const tries = Math.min(progress.guesses.length + 1, progress.maxGuesses);
   return <div className={styles.game} ref={root}>
-    <div className={styles.hint}>
-      <p><span>{t.hint}</span>{data.hint}</p>
-      <strong aria-label={`${t.tries} ${tries}/${progress.maxGuesses}`}>{tries}/{progress.maxGuesses}</strong>
-    </div>
+    <p className={styles.tries} aria-label={`${t.tries} ${tries}/${progress.maxGuesses}`}>
+      <span>{t.tries}</span><strong>{tries}/{progress.maxGuesses}</strong>
+    </p>
     <div data-shake={shake ? shake % 2 : undefined} className={styles.shaker}>
       <WordBoard progress={progress} typing={typing} fresh={fresh} />
     </div>
@@ -124,7 +131,7 @@ export default function WordGuess({ data, progress, devWord, busy, onGuess }: {
           aria-label={keys.get(c) ? `${c}: ${t.mark[keys.get(c)!]}` : c}
           disabled={busy} onClick={() => add(c)}>{c}</button>)}
         {r === 1 && <button type="button" className={styles.key} data-wide aria-label={t.erase}
-          disabled={busy || !typing} onClick={erase}>⌫</button>}
+          disabled={busy || !typing} onClick={erase}><EraseIcon /></button>}
       </div>)}
     </div>
     <button type="button" className={portal.primary} disabled={busy} onClick={() => void send()}>{t.submit}</button>

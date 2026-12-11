@@ -133,10 +133,11 @@ export const PLAY: Record<Game, Play> = {
       const [rb, cb] = data.cells[p.b];
       const dir = cb === ca + 1 ? 0 : rb === ra + 1 ? 1 : cb === ca - 1 ? 2 : 3;
       const item = trayItem(p.domino);
-      // A sent-back domino keeps its last turn, so read it from the face
-      const current = Number(await item.locator("[data-dir]").getAttribute("data-dir"));
+      // A tray domino turns in its slot (a CSS turn); a sent-back one keeps its last turn
+      const current = Number(await item.getAttribute("data-turn"));
       for (let k = 0; k < (dir - current + 4) % 4; k++) await item.click();
-      await expect(item.locator("[data-dir]")).toHaveAttribute("data-dir", String(dir));
+      await expect(item).toHaveAttribute("data-turn", String(dir));
+      await page.waitForTimeout(200); // the 150 ms turn, so the box below is the final one
       const from = heldHalf((await item.boundingBox())!, dir);
       const to = await centre(cellAt(p.a));
       if (n < placements.length - 1) await drag(from, to, n % 2 === 1);

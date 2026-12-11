@@ -167,7 +167,6 @@ export const mn = {
     exampleMarks: ["correct", "present", "absent", "absent", "absent"] as const,
     exampleLine: "Н зөв байрлалдаа, О үгэнд бий, бусад үсэг байхгүй.",
     tries: "Оролдлого",
-    hint: "Сэжүүр",
     submit: "Илгээх",
     erase: "Арилгах",
     short: "5 үсэг бичнэ үү",

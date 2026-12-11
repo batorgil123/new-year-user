@@ -70,6 +70,8 @@ const CHECK: Record<Game, (seen: Seen[], answer: Record<string, unknown>) => voi
 
   wordguess(seen, answer) {
     const word = String(answer.word);
+    // No hint at all: the word is guessed from the colours alone
+    for (const s of seen) expect(s.body, `${s.url} has a hint`).not.toMatch(/"hint"\s*:/);
     let shownAtEnd = false;
     for (const s of states(seen, "/games/mini/")) {
       if (s.phase === "done") shownAtEnd ||= JSON.stringify(s).includes(word);

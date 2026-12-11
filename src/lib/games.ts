@@ -178,7 +178,7 @@ export type ConnectionsGroup = { title: string; words: string[]; level: number }
 export type ConnectionsData = { words: string[] };
 /** found: groups solved so far; missed: the rest, only once the game is over */
 export type ConnectionsProgress = { found: ConnectionsGroup[]; missed: ConnectionsGroup[]; mistakes: number; maxMistakes: number };
-export type WordGuessData = { length: number; hint: string };
+export type WordGuessData = { length: number };
 export type LetterMark = "correct" | "present" | "absent";
 /** word: only once the game is over */
 export type WordGuessProgress = { guesses: string[]; marks: LetterMark[][]; maxGuesses: number; word?: string };
