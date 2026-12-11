@@ -225,6 +225,6 @@ export default function BoatRace({ state, avatar, name, sound, onMove, onDone }:
       </div>
     </div>}
 
-    <Curtain />
+    <Curtain phase="open" />
   </div>, host);
 }
