@@ -24,7 +24,7 @@ function record(page: Page) {
 }
 
 /** Keys that must never reach a browser with "show answer" off. */
-const SECRET_KEYS = /"(devSolution|devAnswerSlot|solution|answerIndex|answer_index|layout|placements)"\s*:/;
+const SECRET_KEYS = /"(devSolution|devAnswerSlot|solution|answerIndex|answer_index|path|placements)"\s*:/;
 
 type Body = Record<string, unknown> & { phase?: string };
 const states = (seen: Seen[], path: string) =>
@@ -79,33 +79,25 @@ const CHECK: Record<Game, (seen: Seen[], answer: Record<string, unknown>) => voi
     expect(shownAtEnd).toBe(true);
   },
 
-  memory(seen) {
+  unblock(seen) {
+    let sawPlaying = false;
     for (const s of states(seen, "/games/mini/")) {
-      const p = s.progress as { faces: Record<string, string>; matched: number[]; open: number | null; last?: number[] } | undefined;
-      if (!p || s.phase === "done") continue;
-      const allowed = new Set([...p.matched, ...(p.open === null ? [] : [p.open]), ...(p.last ?? [])]);
-      for (const i of Object.keys(p.faces)) expect(allowed.has(Number(i)), `card ${i} shown face up`).toBe(true);
-      expect(Object.keys(p.faces).length).toBeLessThanOrEqual(p.matched.length + 3);
+      if (s.phase !== "playing") continue;
+      sawPlaying = true;
+      // The board and the shortest length only: the solution path stays on the server
+      expect(Object.keys(s.data as object).sort()).toEqual(["exitRow", "shortest", "size", "vehicles"]);
+      expect(s.submission).toBeUndefined();
     }
+    expect(sawPlaying).toBe(true);
   },
 
-  spotdiff(seen, answer) {
-    const spots = answer.spots as { x: number; y: number }[];
-    for (const s of states(seen, "/games/mini/")) {
-      const p = s.progress as { found: { x: number; y: number }[] } | undefined;
-      if (!p || s.phase === "done") continue;
-      const body = JSON.stringify(s);
-      for (const spot of spots) {
-        if (p.found.some((f) => f.x === spot.x && f.y === spot.y)) continue;
-        expect(body, `difference at ${spot.x}, ${spot.y} before it was found`).not.toContain(`"x":${spot.x},"y":${spot.y}`);
-      }
-    }
-  },
+  lines() {},
 };
 
 test.describe("no answers in browser network responses", () => {
   for (const { day, game } of SCHEDULE) {
     test(`${day} · ${GAME_NAMES[game]}`, async ({ page, player }) => {
+      test.skip(game === "lines", "Шугам холбо: next build step");
       player.setNow(noon(day));
       await player.reset(day);
       const responses = record(page);

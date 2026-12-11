@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { devAllowed, devClear, devFill, devLogin, devReset, devUsers, getDevAnswer, getDevNow, getDevReveal, setDevAnswer, setDevNow, setDevReveal } from "@/lib/games";
-import { dateLabel, mn } from "@/locales/mn";
+import { devAllowed, devClear, devFill, devLogin, devReset, devSchedule, devUsers, getDevAnswer, getDevNow, getDevReveal, setDevAnswer, setDevNow, setDevReveal, type GameType } from "@/lib/games";
+import { dateLabel, gameNames, mn } from "@/locales/mn";
 import styles from "./games.module.css";
 
 const t = mn.dev;
@@ -26,10 +26,12 @@ export default function DevPanel({ token, email, sessionKey }: { token: string; 
   const [note, setNote] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [reveal, setReveal] = useState(false);
+  const [games, setGames] = useState<Record<string, GameType>>({});
 
   useEffect(() => {
     if (!devAllowed) return;
     devUsers().then(setUsers).catch(() => setUsers(null));
+    devSchedule().then((s) => setGames(Object.fromEntries(s.map((d) => [d.day, d.game])))).catch(() => {});
     const first = window.setTimeout(() => {
       const now = getDevNow();
       setOverride(now);
@@ -95,7 +97,7 @@ export default function DevPanel({ token, email, sessionKey }: { token: string; 
       <div className={styles.devRow}>
         <label>{t.day}
           <select value={day} onChange={(e) => { setDay(e.target.value); apply(e.target.value, time); }}>
-            {DAYS.map((d) => <option key={d} value={d}>{dateLabel(d)}</option>)}
+            {DAYS.map((d) => <option key={d} value={d}>{games[d] ? `${dateLabel(d)} · ${gameNames[games[d]]}` : dateLabel(d)}</option>)}
           </select>
         </label>
         <label>{t.time}

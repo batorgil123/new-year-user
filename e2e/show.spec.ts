@@ -7,30 +7,45 @@ import { API, expect, openCity, openGames, test } from "./support";
 /** Signed out, splash already seen, DEV clock at `now`. */
 async function openBackstage(page: Page, now: string) {
   await page.addInitScript((iso) => {
-    localStorage.removeItem("galaxyUserSession");
+    localStorage.removeItem("newYearSession");
     sessionStorage.setItem("mcstnSplashSeen", "1");
     if (!sessionStorage.getItem("mcstnDevNow")) sessionStorage.setItem("mcstnDevNow", JSON.stringify({ iso, setAt: Date.now() }));
   }, now);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Outlook-оор нэвтрэх" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Имэйл")).toBeVisible();
 }
 
 const tabBar = (page: Page) => page.getByRole("navigation");
 
-// Words only the agenda and table content contain: none may reach the browser before the reveal
+// Words only the agenda and table content contain: none may reach the browser before the reveal.
+// The table names are the sample tablemates only (not a seeded test user or a dev-fill player).
 const AGENDA_WORDS = ["Зочдыг угтах", "Шагнал гардуулах", "Нууц Санта"];
-const TABLE_WORDS = ["Тэмүүлэн", "tablemates", "members"];
+const TABLE_NAMES = ["Мөнхөө", "Энхээ", "Саруул"];
+// Field names the app's own code uses too, so checked in the API responses only
+const TABLE_KEYS = ["tablemates", "members"];
 
 test.describe("backstage", () => {
-  test("Outlook button, test users in developer mode, the city above the card", async ({ page, player }) => {
+  test("email then password, test users in developer mode, the city above the card", async ({ page, player }) => {
     await openBackstage(page, "2026-12-10T12:00:00+08:00");
-    // No email field any more
-    await expect(page.locator("input[type='email']")).toHaveCount(0);
     // The title is on the page once (not again behind the splash)
     expect(await page.locator("body").innerText().then((t) => t.split("MCSTechNight").length - 1)).toBe(1);
-    // At least the top 40% of the screen is city
+    // The top ~40% of the screen is city: the card is capped at 60% of it (it scrolls inside),
+    // 12px off the bottom
     const card = (await page.locator("[aria-labelledby='login-title']").boundingBox())!;
-    expect(card.y / page.viewportSize()!.height).toBeGreaterThanOrEqual(0.4);
+    expect(card.y / page.viewportSize()!.height).toBeGreaterThanOrEqual(0.38);
+
+    // Email first, the password only after "Үргэлжлүүлэх" (the check is stubbed: which domains
+    // may sign in is backend config, and this account must stay passwordless)
+    const password = page.getByLabel("Нууц үг", { exact: true });
+    await expect(password).toHaveCount(0);
+    await page.route(`${API}/auth/check`, (route) => route.fulfill({ json: { next: "login" } }));
+    await page.getByLabel("Имэйл").fill(player.session.user.email);
+    await page.getByRole("button", { name: "Үргэлжлүүлэх" }).click();
+    await expect(password).toBeVisible();
+    await expect(page.getByLabel("Имэйл")).toHaveAttribute("readonly", "");
+    await page.getByRole("button", { name: "Имэйл солих" }).click();
+    await expect(password).toHaveCount(0);
 
     await page.getByRole("button", { name: "Тест хэрэглэгчээр нэвтрэх" }).click();
     await page.getByRole("button", { name: new RegExp(player.session.user.email) }).click();
@@ -103,8 +118,8 @@ test.describe("agenda and table before the reveal", () => {
 
     expect(seen.api.some((u) => u.endsWith("/winter/reveal/agenda"))).toBe(true);
     const text = bodies.join("\n") + (await seen.scripts()).join("\n");
-    for (const word of [...AGENDA_WORDS, "Тэмүүлэн"]) expect(text, word).not.toContain(word);
-    for (const word of TABLE_WORDS) expect(bodies.join("\n"), word).not.toContain(word);
+    for (const word of [...AGENDA_WORDS, ...TABLE_NAMES]) expect(text, word).not.toContain(word);
+    for (const word of TABLE_KEYS) expect(bodies.join("\n"), word).not.toContain(word);
   });
 
   test("the date passing opens the screen", async ({ page, player }) => {
