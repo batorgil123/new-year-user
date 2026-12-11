@@ -221,11 +221,64 @@ export const PLAY: Record<Game, Play> = {
     return resultScore(screen);
   },
 
-  // Шугам холбо: next build step
-  async lines() {
-    throw new Error("Connect the lines is not built yet");
+  /** Rows all 7 gates on the keyboard, into the right lane each time. */
+  async boat(page, player) {
+    await rowBoat(page, player, () => true);
+    return resultScore(miniScreen(page));
   },
 };
+
+const LANE_X = [-1.5, -0.5, 0.5, 1.5];
+
+/**
+ * Holds A or L until the boat is near the lane's centre, from the canvas's data-x readout.
+ * The key comes up about a third of a lane early: the boat glides on that far.
+ */
+async function steerTo(page: Page, canvas: Locator, lane: number) {
+  const x = async () => Number(await canvas.getAttribute("data-x"));
+  for (let tries = 0; tries < 6; tries++) {
+    const d = LANE_X[lane] - (await x());
+    if (Math.abs(d) <= 0.2) return;
+    const key = d > 0 ? "KeyL" : "KeyA";
+    await page.keyboard.down(key);
+    await expect.poll(async () => Math.sign(d) * (LANE_X[lane] - (await x())), { intervals: [10], timeout: 3_000 })
+      .toBeLessThanOrEqual(0.35);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(400);
+  }
+}
+
+/**
+ * How-to → avatar pick → the race. Before each answer gate the boat steers into the right lane,
+ * or one lane over when `right(i)` is false (that crash ends the run). `onGate` runs while each
+ * question shows and once its gate is decided (the screenshot run uses it).
+ */
+export async function rowBoat(page: Page, player: Player, right: (i: number) => boolean,
+  onGate?: (i: number, when: "question" | "result") => Promise<void>) {
+  const screen = miniScreen(page);
+  await expect(screen.getByText("Хэрхэн тоглох вэ?")).toBeVisible();
+  await screen.getByRole("button", { name: "Дараах" }).click();
+  await expect(screen.getByRole("radiogroup", { name: "Сэлүүрчнээ сонго" })).toBeVisible();
+  await act(page, screen.getByRole("button", { name: "Завиндаа суух" }), "/games/mini/start");
+  const { devSolution } = await player.get<{ devSolution: { lanes: number[] } }>("/games/mini/state", true);
+  player.solution = devSolution;
+
+  const race = page.getByRole("application");
+  const canvas = race.locator("canvas");
+  const steps = race.locator("ol[aria-label='Явц'] li");
+  for (let i = 0; i < 7; i++) {
+    // The question shows once the boat passes its gate (the server reveals it then)
+    await expect(race.getByText(`Асуулт ${i + 1} / 7`, { exact: true })).toBeVisible({ timeout: 20_000 });
+    const lane = right(i) ? devSolution.lanes[i] : (devSolution.lanes[i] + 1) % 4;
+    await steerTo(page, canvas, lane);
+    await onGate?.(i, "question");
+    await expect(steps.nth(i)).toHaveAttribute("data-s", right(i) ? "done" : "wrong", { timeout: 20_000 });
+    await onGate?.(i, "result");
+    if (!right(i)) break;
+  }
+  // The crash or finish animation, then the results
+  await expect(screen.locator("[data-results]")).toBeVisible({ timeout: 15_000 });
+}
 
 /** What each scripted run should score (server rules, §6 and §8). */
 export const EXPECTED: Record<Game, (score: number) => void> = {
@@ -235,5 +288,6 @@ export const EXPECTED: Record<Game, (score: number) => void> = {
   connections: (s) => expect(s).toBe(900), // 600 + 3 unused mistakes × 100
   wordguess: (s) => expect(s).toBe(950), // 600 + 350 for 2 guesses
   unblock: (s) => expect(s).toBe(1000), // the shortest solution: full move bonus
-  lines: () => undefined,
+  // 7 gates: 100 each + up to 40 for aim, + 20 for the finish
+  boat: (s) => { expect(s).toBeGreaterThanOrEqual(720); expect(s).toBeLessThanOrEqual(1000); },
 };

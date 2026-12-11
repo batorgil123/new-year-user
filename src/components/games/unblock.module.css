@@ -58,6 +58,10 @@
 /* ---------- The lot ---------- */
 .lot {
   position: relative;
+  /* The red car leaves through the gate and is gone at the rail, instead of driving
+     past the screen edge (that made the screen scroll sideways) */
+  overflow-x: clip;
+  overflow-clip-margin: 12px;
   margin-inline: -6px;
   padding: 9px 14px 9px 9px;
   border-radius: 14px;

@@ -1,7 +1,7 @@
 // Games API client. The server decides the game day; the browser only displays it.
 import { ApiError, apiGet, apiPost, API_URL } from "@/lib/api";
 
-export type GameType = "trivia" | "dominoes" | "connections" | "wordguess" | "unblock" | "lines";
+export type GameType = "trivia" | "dominoes" | "connections" | "wordguess" | "unblock" | "boat";
 export type CalendarStatus = "played" | "missed" | "today" | "locked";
 export type MyStanding = {
   rank: number | null;
@@ -187,8 +187,23 @@ export type UnblockVehicle = { row: number; col: number; len: 2 | 3; dir: "h" | 
 export type UnblockPuzzle = { size: number; exitRow: number; vehicles: UnblockVehicle[]; shortest: number };
 /** Vehicle v slides so its top-left end lands on `to` (a column if h, a row if v) */
 export type UnblockMove = { v: number; to: number };
-/** connections: correct / wrong; word guess: solved / miss */
-export type MoveOutcome = "correct" | "wrong" | "solved" | "miss" | "repeat" | "invalid";
+/** The boat race's world, from the server so both sides run the same race */
+export type BoatPhysics = {
+  boatZ: number; firstQuestionZ: number; answerZ: number; nextQuestionZ: number;
+  baseSpeed: number; speedStep: number; countdownMs: number; laneCentres: number[];
+};
+export type BoatData = { questions: number; physics: BoatPhysics };
+export type BoatQuestion = { q: string; answers: string[] };
+/** correctLane: only for a gate already missed */
+export type BoatGateResult = { lane: number | null; correct: boolean; points: number; correctLane?: number };
+export type BoatProgress = { revealed: number; questions: BoatQuestion[]; gates: BoatGateResult[]; score: number; done: boolean };
+/** What the browser sends at each gate */
+export type BoatMove =
+  | { gate: "q"; i: number }
+  | { gate: "a"; i: number; lane: number; offset: number }
+  | { gate: "skip"; i: number };
+/** connections: correct / wrong; word guess: solved / miss; boat: revealed / skipped / early */
+export type MoveOutcome = "correct" | "wrong" | "solved" | "miss" | "repeat" | "invalid" | "revealed" | "skipped" | "early";
 export type MiniState = {
   phase: "off" | "intro" | "playing" | "done";
   day: string;
@@ -198,11 +213,11 @@ export type MiniState = {
   /** intro: false until the day's content is loaded */
   ready?: boolean;
   /** The day's game decides which: DominoPuzzle, UnblockPuzzle, ConnectionsData or WordGuessData */
-  data?: DominoPuzzle | UnblockPuzzle | ConnectionsData | WordGuessData;
-  progress?: ConnectionsProgress | WordGuessProgress;
+  data?: DominoPuzzle | UnblockPuzzle | ConnectionsData | WordGuessData | BoatData;
+  progress?: ConnectionsProgress | WordGuessProgress | BoatProgress;
   startedAt?: string;
   devSolution?: {
-    placements?: DominoPlacement[]; path?: UnblockMove[]; groups?: ConnectionsGroup[]; word?: string;
+    placements?: DominoPlacement[]; path?: UnblockMove[]; groups?: ConnectionsGroup[]; word?: string; lanes?: number[];
   };
   /** One-shot games: what was sent (dominoes: placements, unblock: moves) */
   submission?: DominoPlacement[] | UnblockMove[];
@@ -210,7 +225,7 @@ export type MiniState = {
   /** Only after a submit */
   check?: { ok: boolean; reason?: string; failing?: number[] } | null;
   /** Only after a move */
-  move?: { outcome: MoveOutcome } | null;
+  move?: { outcome: MoveOutcome; waitMs?: number } | null;
   serverNow: string;
 };
 export const miniState = (token: string) => gamesFetch<MiniState>("/games/mini/state", token);
@@ -291,3 +306,6 @@ export const devFill = () => gamesFetch<{ players: number; upTo: string }>("/gam
 export const devClear = () => gamesFetch<{ removed: number }>("/games/dev/clear", "", "POST");
 export const devReset = (token: string, day: string) =>
   apiPost<{ day: string; reset: boolean }>("/games/dev/reset", { day }, token);
+/** Deletes the test accounts' attempts for days after today (the DEV clock's today) */
+export const devCleanFuture = () =>
+  gamesFetch<{ after: string; removed: number }>("/games/dev/clean-future", "", "POST");
