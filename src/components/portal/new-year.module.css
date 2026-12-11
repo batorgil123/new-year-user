@@ -701,6 +701,15 @@
   animation: sheetUp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Утсан дээр sheet хотыг бүхэлд нь халхлахгүй: өндрийг хязгаарлаж, агуулгыг дотор нь scroll хийнэ */
+@media (max-width: 899px) {
+  .sheet {
+    max-height: 45svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 @keyframes sheetUp {
   from {
     opacity: 0;
