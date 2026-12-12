@@ -36,6 +36,7 @@ test.describe("play every game day", () => {
     player.setNow(noon(day));
     await player.reset(day);
     await openCity(page, player, { showAnswer: true });
+    await openGames(page);
     await dayCard(page).getByRole("button", { name: "Тоглож эхлэх" }).click();
     const screen = page.locator("section[aria-labelledby='trivia-title']");
     await screen.getByRole("button", { name: "Тоглож эхлэх" }).click();
@@ -51,6 +52,7 @@ test.describe("outside the game days", () => {
   test("13 Dec: countdown, nothing to play", async ({ page, player }) => {
     player.setNow("2026-12-13T20:00:00+08:00");
     await openCity(page, player, { showAnswer: true });
+    await openGames(page);
     const card = dayCard(page);
     await expect(card.getByRole("heading")).toHaveText("Тоглоом удахгүй эхэлнэ");
     await expect(card.getByRole("timer")).toBeVisible();

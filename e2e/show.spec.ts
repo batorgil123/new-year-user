@@ -79,8 +79,8 @@ test.describe("backstage", () => {
     await expect(page.getByLabel("Имэйл", { exact: true })).toBeVisible();
   });
 
-  test("counts to the party, 24 Dec 17:00, then says it has started", async ({ page }) => {
-    await openBackstage(page, "2026-12-24T16:59:56+08:00");
+  test("counts to the party, 24 Dec 18:00, then says it has started", async ({ page }) => {
+    await openBackstage(page, "2026-12-24T17:59:56+08:00");
     const chip = page.locator("header [role='timer']");
     await expect(chip).toHaveAttribute("aria-label", "Шоу эхлэхэд");
     await expect(page.getByText("Шоу эхлэхэд", { exact: true })).toBeVisible();

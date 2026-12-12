@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import type { BuildingId } from "./cityEngine";
+import type { BuildingId, CityPick } from "./cityEngine";
 
 // WebGL-гүй эсвэл сул төхөөрөмжид: хотын изометрик зураг + дарах цэгүүд
 type Box = { x: number; z: number; w: number; d: number; h: number; y?: number; color: string; top?: string };
@@ -9,7 +9,7 @@ const SNOW = "#f4f7fb";
 const pieces: Piece[] = [
   { id: "blocks", boxes: [{ x: -3.5, z: -12.4, w: 12, d: 3.6, h: 8, color: "#d9d2c4" }] },
   { id: "blocks", boxes: [{ x: 10.2, z: -12.4, w: 9, d: 3.6, h: 6.2, color: "#d9d2c4" }] },
-  { id: "blocks", boxes: [{ x: -15.2, z: -3, w: 3.6, d: 11, h: 7.2, color: "#d9d2c4" }] },
+  { id: "blocks", boxes: [{ x: -1, z: -22.3, w: 11, d: 3.6, h: 7.2, color: "#d9d2c4" }] },
   { id: "neighbour", boxes: [{ x: -3.8, z: -2, w: 4.6, d: 5, h: 15, color: "#2f8a68" }] },
   { id: "tower", boxes: [
     { x: 3, z: -2, w: 7, d: 6, h: 3.2, color: "#f3f2ee" },
@@ -28,7 +28,7 @@ const pieces: Piece[] = [
     { x: 2.2, z: 8.6, w: 3, d: 3, h: 2.2, y: 2.8, color: "#1f4a35" },
     { x: 2.2, z: 8.6, w: 1.6, d: 1.6, h: 2.2, y: 5, color: "#1f4a35" },
   ] },
-  { id: "cafe", boxes: [{ x: 13.8, z: 7.6, w: 5, d: 4, h: 3, color: "#c9a874" }] },
+  { id: "cafe", boxes: [{ x: -21.5, z: -20, w: 5, d: 4, h: 3, color: "#c9a874" }] },
 ];
 
 const project = (x: number, y: number, z: number) => [(x - z) * 0.866, (x + z) * 0.5 - y] as const;
@@ -53,7 +53,7 @@ function BoxShape({ b, night }: { b: Box; night: boolean }) {
 }
 
 export default function CityFallback({ selected, night, labels, onSelect, className }: {
-  selected: BuildingId | null; night: boolean; labels: Record<BuildingId, string>;
+  selected: CityPick | null; night: boolean; labels: Record<BuildingId, string>;
   onSelect?: (id: BuildingId | null) => void; className?: string;
 }) {
   const key = (id: BuildingId) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(id); } };

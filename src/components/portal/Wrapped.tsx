@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import PixelIcon from "@/components/city/PixelIcon";
 import { noBreak, Sample, tenure, tenureMonths } from "./profile";
 import { LitTitle, Moon, Props } from "./ShowSet";
-import { debutSeason, seasons } from "./seasons";
+import { chapters, joinedChapter, YEAR } from "./year2026";
 import type { WrapUp } from "./SessionProvider";
 import styles from "./new-year.module.css";
 
@@ -31,7 +31,7 @@ function Dialog({ children, title, close, variant }: { children: ReactNode; titl
   </dialog>;
 }
 
-// Тойм: хот нэг барилгаас (1-р жил) бүтэн skyline (5-р жил) болж өснө
+// Тойм: хот нэг барилгаас бүтэн skyline болж, слайд бүрт нэг барилга нэмэгдэнэ
 function Skyline({ n }: { n: number }) {
   const parts = [
     <g key="tower">
@@ -92,9 +92,9 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, comp
   const [copied, setCopied] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const months = tenureMonths(hiredOn);
-  const debut = debutSeason(hiredOn);
-  // Нээлт · тусгай зочин · Season 1–5 · баярлалаа · хуваалцах карт
-  const total = seasons.length + wrapUps.length + 4;
+  const joined = joinedChapter(hiredOn);
+  // Нээлт · тусгай зочин · 2026 оны 4 үе · дүгнэлтүүд · баярлалаа · хуваалцах карт
+  const total = chapters.length + wrapUps.length + 4;
   const grow = (i: number) => Math.min(5, Math.max(1, i - 1));
 
   useEffect(() => {
@@ -108,9 +108,9 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, comp
   }, []);
 
   async function share() {
-    const text = `${name}: MCSTechNight Show, Season 5-ийн тусгай зочин. ${company}-д ${tenure(hiredOn)}, Season ${debut}-ээс хойш. ✦`;
+    const text = `${name}: MCSTechNight ${YEAR}-ийн тусгай зочин. ${company}-д ${tenure(hiredOn)}. ✦`;
     try {
-      if (navigator.share) await navigator.share({ title: "MCSTechNight Show · Season 5", text });
+      if (navigator.share) await navigator.share({ title: `MCSTechNight · ${YEAR} оны тойм`, text });
       else { await navigator.clipboard.writeText(text); setCopied(true); }
     } catch { /* хэрэглэгч цуцалсан */ }
   }
@@ -128,15 +128,15 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, comp
       {slide(0, <div className={styles.intro}>
         <Moon className={styles.introMoon} />
         <div className={styles.introSign}>
-          <p className={styles.kicker}>Өмнөх ангиудад…</p>
-          <strong>Previously on MCSTechNight</strong>
-          <span>Season 1 → Season 5</span>
+          <p className={styles.kicker}>Эргэн харахад…</p>
+          <strong>{YEAR} оны тойм</strong>
+          <span>MCSTechNight · {YEAR}</span>
         </div>
-        <p className={styles.introLine}>{noBreak(name)}, таны таван улирал эхэлж байна. Доош гүйлгээрэй ↓</p>
+        <p className={styles.introLine}>{noBreak(name)}, таны {YEAR} он эхэлж байна. Доош гүйлгээрэй ↓</p>
         {sample && <Sample>Жишээ өгөгдөл</Sample>}
       </div>, "intro")}
       {slide(1, <>
-        <p className={styles.kicker}>Энэ улирлын тусгай зочин</p>
+        <p className={styles.kicker}>{YEAR} оны тусгай зочин</p>
         <strong className={styles.seasonTitle}>Та ✦</strong>
         <strong className={styles.statHuge}>
           {months >= 12 && <><CountUp to={Math.floor(months / 12)} active={active === 1} /> жил </>}
@@ -146,18 +146,18 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, comp
         {(department || position) && <p>{[department, position].filter(Boolean).join(" · ")}</p>}
         <p>{hiredOn}-нээс хойш {company}-ийн тайзан дээр</p>
       </>)}
-      {seasons.map((s, k) => slide(k + 2, <>
-        <p className={styles.kicker}>Season {s.n} · {s.year} {s.sample && <Sample />}</p>
-        <strong className={styles.seasonTitle}>{s.title}</strong>
-        {s.n === debut && <span className={styles.debut}>Таны анхны улирал ✦</span>}
-        {s.n < debut && <span className={styles.offStage}>Та энэ улиралд хараахан ирээгүй байсан</span>}
-        <ul className={styles.seasonList}>{s.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
-        {s.n === seasons.length && highlights.length > 0 && <>
-          <p className={styles.kicker}>Таны энэ улирал {sample && <Sample />}</p>
+      {chapters.map((c, k) => slide(k + 2, <>
+        <p className={styles.kicker}>{YEAR} · {c.label} {c.sample && <Sample />}</p>
+        <strong className={styles.seasonTitle}>{c.title}</strong>
+        {k === joined && <span className={styles.debut}>Та энэ үед манай багт нэгдсэн ✦</span>}
+        {k < joined && <span className={styles.offStage}>Та энэ үед хараахан ирээгүй байсан</span>}
+        <ul className={styles.seasonList}>{c.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
+        {k === chapters.length - 1 && highlights.length > 0 && <>
+          <p className={styles.kicker}>Таны {YEAR} он {sample && <Sample />}</p>
           <ul className={styles.seasonList} data-mine>{highlights.map((text, i) => <li key={i}><StatText text={text} active={active === k + 2} /></li>)}</ul>
         </>}
       </>))}
-      {wrapUps.map(({ title, value, people }, index) => slide(seasons.length + 2 + index, <>
+      {wrapUps.map(({ title, value, people }, index) => slide(chapters.length + 2 + index, <>
         <p className={styles.kicker}>{title}</p>
         <strong className={styles.seasonTitle}>{value}</strong>
         {people.length > 0
@@ -176,7 +176,7 @@ export default function Wrapped({ name, table, hiredOn, highlights, sample, comp
         <dl>
           {table && <div><dt>Ширээ</dt><dd>#{table}</dd></div>}
           <div><dt>Хамт</dt><dd>{tenure(hiredOn)}</dd></div>
-          <div><dt>Анхны</dt><dd>S{debut}</dd></div>
+          <div><dt>Он</dt><dd>{YEAR}</dd></div>
         </dl>
         <div className={styles.actions}>
           <button className={styles.primary} onClick={() => void share()}><PixelIcon name="share" size={18} />{copied ? "Хуулсан ✦" : "Хуваалцах"}</button>

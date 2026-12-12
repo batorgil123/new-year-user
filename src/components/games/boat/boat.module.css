@@ -1,4 +1,4 @@
-/* Завиар уралдаан: the race fills the screen under the show's top bar (it covers the tab
+/* Завь ба бодлого: the race fills the screen under the show's top bar (it covers the tab
    bar while rowing). The scene keeps the original game's art; the HUD and buttons use
    the show's fonts and colours. Rendered inside .app, so its variables apply. */
 
@@ -373,7 +373,7 @@
   font-weight: 800;
 }
 
-/* ---------- How-to example and avatar pick ---------- */
+/* ---------- How-to example ---------- */
 .example {
   display: block;
   width: 100%;
@@ -381,67 +381,6 @@
   border-radius: 14px;
   background: #050822;
   font-family: var(--display);
-}
-
-.pickTitle {
-  margin: 0;
-}
-
-.pickHero {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.pickHero strong {
-  color: var(--gold);
-  font-family: var(--display);
-  font-size: 20px;
-}
-
-.pickHero p {
-  margin: 4px 0 0;
-}
-
-.portrait {
-  display: block;
-  flex: none;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, #2a4a92, #0d1a3d);
-}
-
-.avGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.av {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 8px 2px 6px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: rgba(13, 26, 61, 0.6);
-  color: var(--warm);
-  font-family: var(--body);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-}
-
-.av[aria-checked="true"] {
-  border-color: var(--gold);
-  background: rgba(232, 181, 74, 0.18);
-  box-shadow: 0 0 12px rgba(232, 181, 74, 0.35);
-}
-
-.av:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 2px;
 }
 
 @keyframes cardIn {

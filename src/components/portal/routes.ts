@@ -9,7 +9,7 @@ export const features: Feature[] = [
   { id: "tower", path: "/countdown", tab: "Шинэ он", icon: "tower", place: "Central Park Tower", title: "Showtime", line: "Шинэ он хүртэлх тоолол эхэллээ. LED дэлгэц секунд бүрийг тоолж байна.", action: "Тоололд орох" },
   { id: "tree", path: "/tree", tab: "Гацуур", icon: "tree", place: "Талбайн гацуур", title: "Centre Stage", line: "Өнөө оройн гол од бол гацуур. Хамт олны захидлыг уншаад өөрийнхөө үгийг өлгөөрэй.", action: "Тайзан дээр гарах" },
   { id: "cafe", path: "/games", tab: mn.hub.tab, icon: "cup", place: mn.hub.place, title: mn.hub.title, line: mn.hub.line, action: mn.hub.action },
-  { id: "hall", path: "/recap", tab: "Тойм", icon: "hall", place: "Хотын ордон", title: "Previously on MCSTechNight", line: "Season 1-ээс 5 хүртэл: өмнөх ангиудад юу болсныг эргэн харъя.", action: "Ангиудыг үзэх" },
+  { id: "hall", path: "/recap", tab: "Тойм", icon: "hall", place: "Хүүхдийн ордон", title: "2026 оны тойм", line: "2026 онд бидэнд юу болсныг эргэн харъя.", action: "Тоймыг үзэх" },
   { id: "neighbour", path: "/agenda", tab: "Хөтөч", icon: "clock", place: "Ногоон цамхаг", title: "Run of Show", line: "Өнөө оройн хөтөлбөр, тоглоомын цаг.", action: "Хөтөлбөр нээх" },
   { id: "blocks", path: "/table", tab: "Ширээ", icon: "team", place: "Панел байрууд", title: "Your Table", line: "Таны ширээ, хамт суух хүмүүс, тоглоомын цаг.", action: "Ширээгээ харах" },
 ];

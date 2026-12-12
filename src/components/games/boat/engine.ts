@@ -1,9 +1,10 @@
-// Завиар уралдаан canvas engine, ported from references/zavi_uraldaan.html.
+// Завь ба бодлого canvas engine, ported from references/zavi_uraldaan.html.
 // Same lake, sky, gates, boat, rowing, splashes, confetti, fireworks and sounds; one
 // rower instead of two teams. The server decides every gate: the engine reports the
 // gates it reaches and waits for the server's answer (GAMES_SPEC §8.4).
 import type { BoatPhysics, BoatQuestion } from "@/lib/games";
-import { AVATARS, circ, drawArm, drawBackBody, drawBackHead, ell, star5 } from "./avatars";
+import { gameSound } from "@/components/city/music";
+import { circ, drawArm, drawBackBody, drawBackHead, ell, star5 } from "./rower";
 
 export const LETTER = ["A", "B", "C", "D"];
 export const LANE_COL = ["#3b82f6", "#8b5cf6", "#f59e0b", "#ec4899"];
@@ -82,7 +83,6 @@ export class BoatEngine {
   private demo = false;
 
   sound = false;
-  avatar = 0;
   name = "";
 
   constructor(private canvas: HTMLCanvasElement, private physics: BoatPhysics, private hooks: EngineHooks = {}, opts: { demo?: boolean } = {}) {
@@ -225,6 +225,7 @@ export class BoatEngine {
 
   private tone(f: number, d: number, type: OscillatorType = "sine", v = 0.12, delay = 0) {
     if (!this.sound) return;
+    gameSound();
     try {
       const W = window as unknown as { webkitAudioContext?: typeof AudioContext };
       this.AC = this.AC || new (window.AudioContext || W.webkitAudioContext!)();
@@ -600,7 +601,7 @@ export class BoatEngine {
   }
 
   private drawBoat() {
-    const c = this.ctx, g = this.g, col = SHOW_GOLD, a = AVATARS[this.avatar] ?? AVATARS[0];
+    const c = this.ctx, g = this.g, col = SHOW_GOLD;
     const t = performance.now() / 1000, crash = g.status === "crash";
     this.bob = crash ? 0 : Math.sin(t * 2.6) * 0.008;
     c.save(); c.lineCap = "round"; c.lineJoin = "round";
@@ -662,17 +663,17 @@ export class BoatEngine {
       hands.push(Ph);
     });
 
-    // the player, from behind, in the centre seat with both oars
+    // Өвлийн өвгөн, from behind, in the centre seat with both oars
     const [sx, sy, sz] = this.bp(0, -0.2, HG * 0.65);
     const rp = RW * sz * ROWER_SCALE, th = (poses[0].th + poses[1].th) / 2;
     const lean = crash ? 0 : (th + 0.05) * 0.12 * rp;
     const hx0 = sx, hy0 = sy - 3.0 * rp + lean;
     c.save(); c.translate(hx0, hy0);
-    drawBackBody(c, a, rp);
+    drawBackBody(c, rp);
     const shY = 1.15 * rp;
-    drawArm(c, a, -1.3 * rp, shY, hands[0][0] - hx0, hands[0][1] - hy0, -1, rp, col);
-    drawArm(c, a, 1.3 * rp, shY, hands[1][0] - hx0, hands[1][1] - hy0, 1, rp, col);
-    drawBackHead(c, a, rp);
+    drawArm(c, -1.3 * rp, shY, hands[0][0] - hx0, hands[0][1] - hy0, -1, rp, col);
+    drawArm(c, 1.3 * rp, shY, hands[1][0] - hx0, hands[1][1] - hy0, 1, rp, col);
+    drawBackHead(c, rp);
     if (crash && g.st > 0.25)
       for (let j = 0; j < 3; j++) { const an = t * 5 + j * 2.09; star5(c, Math.cos(an) * 1.6 * rp, -2.1 * rp + Math.sin(an) * 0.45 * rp, rp * 0.38, j % 2 ? "#ffe066" : "#fff"); }
     c.restore();

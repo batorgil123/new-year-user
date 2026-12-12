@@ -3,9 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import type { BuildingId } from "@/components/city/cityEngine";
+import type { BuildingId, CityPick } from "@/components/city/cityEngine";
 import PixelIcon from "@/components/city/PixelIcon";
 import { playFireworks } from "@/components/city/sound";
+import { setMusic } from "@/components/city/music";
 import { mn } from "@/locales/mn";
 import { newYear, pad, showStart, splitTime, useCountdown } from "./Countdown";
 import { featureById, featureForPath, features, labels, safeNext, snowPaths } from "./routes";
@@ -23,6 +24,8 @@ const CityScene = dynamic(() => import("@/components/city/CityScene"), {
 });
 
 const splashKey = "mcstnSplashSeen";
+/** The sound button's last setting on this phone (default off) */
+const SOUND_KEY = "mcstnSound";
 
 // Хөшиг: хаагдана → (хаагдсан үед) route солино → шинэ хуудас render болж зурагдтал хүлээнэ → нээгдэнэ
 const CLOSE_MS = 280;
@@ -32,8 +35,9 @@ const MAX_WAIT_MS = 8000;
 const mobileSheetQuery = "(max-width: 899px)";
 
 type CityValue = {
-  /** Хотод тодорсон барилга: route-ийн барилга, нүүрэн дээр хэрэглэгчийн сонгосон */
-  selected: BuildingId | null;
+  /** Хотод тодорсон барилга: route-ийн барилга, нүүрэн дээр хэрэглэгчийн сонгосон (эсвэл компанийн самбар) */
+  selected: CityPick | null;
+  select: (id: CityPick | null) => void;
   sheetCollapsed: boolean;
   closeSheet: () => void;
   restoreSheet: () => void;
@@ -77,8 +81,8 @@ export default function CityShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { profile, ready, logout } = useSession();
-  const [picked, setPicked] = useState<BuildingId | null>("tower");
-  const [collapsedSheets, setCollapsedSheets] = useState<Partial<Record<BuildingId | "home", boolean>>>({});
+  const [picked, setPicked] = useState<CityPick | null>("tower");
+  const [collapsedSheets, setCollapsedSheets] = useState<Partial<Record<CityPick | "home", boolean>>>({});
   // Шоу шөнө болдог тул анхнаасаа шөнийн горим
   const [night, setNight] = useState(true);
   const [sound, setSound] = useState(false);
@@ -93,6 +97,20 @@ export default function CityShell({ children }: { children: ReactNode }) {
   // Гарах үед /login руу шилжих хүртэл "нэвтрээгүй" redirect-ийг (`?next=`-тэй) алгасна
   const leaving = useRef(false);
   useEffect(() => { soundRef.current = sound; pathRef.current = pathname; });
+  // Sound and the Christmas music: off by default, remembered on this phone
+  const soundLoaded = useRef(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      soundLoaded.current = true;
+      try { if (localStorage.getItem(SOUND_KEY) === "1") setSound(true); } catch { /* private mode */ }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (!soundLoaded.current) return;
+    try { localStorage.setItem(SOUND_KEY, sound ? "1" : "0"); } catch { /* private mode */ }
+    setMusic(sound);
+  }, [sound]);
 
   const isLogin = pathname === "/login";
   const isHome = pathname === "/";
@@ -216,11 +234,11 @@ export default function CityShell({ children }: { children: ReactNode }) {
   // Нэвтрэлт шийдэгдэх хүртэл (эсвэл redirect хийж байх үед) хуудсыг харуулахгүй
   const showPage = ready && (isLogin ? !profile : signedIn);
 
-  return <CityContext.Provider value={{ selected, sheetCollapsed, closeSheet, restoreSheet, go, open, home, startMidnight, sound, seconds, party, onAir, dusk }}>
+  return <CityContext.Provider value={{ selected, select: setPicked, sheetCollapsed, closeSheet, restoreSheet, go, open, home, startMidnight, sound, seconds, party, onAir, dusk }}>
     <main className={styles.app} data-night={night || undefined}>
       <div className={styles.sky} aria-hidden="true" />
       <CityScene className={styles.city} selected={signedIn ? selected : null} night={night} midnightKey={midnightKey}
-        interactive={signedIn && isHome} newYear={newYear} labels={labels} onSelect={setPicked} />
+        interactive={signedIn && isHome} showStart={showStart} newYear={newYear} labels={labels} onSelect={setPicked} />
       {snow && <Snow />}
       <StageFrame hasTabs={showTabs} />
       {!splash && <>
@@ -235,7 +253,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
               <button className={styles.iconBtn} aria-pressed={night} aria-label={night ? "Өдрийн горим" : "Шөнийн горим"} onClick={() => setNight((n) => !n)}>
                 <PixelIcon name={night ? "sun" : "moon"} size={20} />
               </button>
-              <button className={styles.iconBtn} aria-pressed={sound} aria-label={sound ? "Дууг хаах" : "Дууг нээх"} onClick={() => setSound((s) => !s)}>
+              <button className={styles.iconBtn} aria-pressed={sound} aria-label={sound ? mn.show.soundOff : mn.show.soundOn} title={sound ? mn.show.soundOff : mn.show.soundOn} onClick={() => setSound((s) => !s)}>
                 <PixelIcon name={sound ? "soundOn" : "soundOff"} size={20} />
               </button>
               <button className={styles.iconBtn} aria-label="Гарах" onClick={signOut}><PixelIcon name="exit" size={20} /></button>

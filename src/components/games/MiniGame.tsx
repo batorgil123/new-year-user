@@ -8,20 +8,19 @@ import { Applause } from "@/components/portal/ShowSet";
 import {
   formatNumber, getDevAnswer, miniMove, miniStart, miniState, miniSubmit, refreshGames,
   type BoatMove, type BoatProgress,
-  type ConnectionsData, type ConnectionsProgress, type DominoPlacement, type DominoPuzzle, type MiniState,
-  type UnblockMove, type UnblockPuzzle, type WordGuessProgress,
+  type ConnectionsData, type ConnectionsProgress, type MiniState,
+  type SnowRunData, type SnowRunProgress, type UnblockMove, type UnblockPuzzle, type WhackData, type WhackProgress,
 } from "@/lib/games";
 import { gameNames, mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
-import AvatarPick, { savedAvatar } from "./boat/AvatarPick";
 import BoatExample from "./boat/BoatExample";
 import BoatRace from "./boat/BoatRace";
 import { LETTER } from "./boat/engine";
 import Connections, { GroupBar, Mistakes } from "./Connections";
-import Dominoes, { DominoBoard } from "./Dominoes";
 import Unblock, { ParkingLot, UnblockExample, replay } from "./Unblock";
-import WordGuess, { ExampleRow, WordBoard } from "./WordGuess";
-import dom from "./dominoes.module.css";
+import Whack, { WhackExample } from "./whack/Whack";
+import SnowRun, { SnowRunExample } from "./snowrun/SnowRun";
+import { runPoints } from "./snowrun/sim";
 import styles from "./games.module.css";
 
 const t = mn.mini;
@@ -42,16 +41,10 @@ function Elapsed({ startedAt, offset, className = styles.timerNum }: { startedAt
   return <span className={className} role="timer" aria-label={t.elapsed}>{clock(now + offset - Date.parse(startedAt))}</span>;
 }
 
-// The how-to-play example: one region "7", one domino 3–4 in it
-const example: DominoPuzzle = {
-  rows: 1, cols: 2, cells: [[0, 0], [0, 1]],
-  regions: [{ cells: [0, 1], rule: { kind: "sum", n: 7 } }], dominoes: [[3, 4]],
-};
-
 function HowTo({ game }: { game: string }) {
   if (game === "connections") return <>
     <ol className={styles.rules}>{mn.connections.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
-    <div className={dom.example}>
+    <div className={styles.example}>
       <span className={portal.kicker}>{t.example}</span>
       <GroupBar group={{ ...mn.connections.example, level: 1 }} />
       <p className={styles.line}>{mn.connections.exampleLine}</p>
@@ -59,7 +52,7 @@ function HowTo({ game }: { game: string }) {
   </>;
   if (game === "boat") return <>
     <ol className={styles.rules}>{mn.boat.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
-    <div className={dom.example}>
+    <div className={styles.example}>
       <span className={portal.kicker}>{t.example}</span>
       <BoatExample />
       <p className={styles.line}>{mn.boat.exampleLine}</p>
@@ -67,29 +60,28 @@ function HowTo({ game }: { game: string }) {
   </>;
   if (game === "unblock") return <>
     <ol className={styles.rules}>{mn.unblock.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
-    <div className={dom.example}>
+    <div className={styles.example}>
       <span className={portal.kicker}>{t.example}</span>
       <UnblockExample />
       <p className={styles.line}>{mn.unblock.exampleLine}</p>
     </div>
   </>;
-  if (game === "wordguess") return <>
-    <ol className={styles.rules}>{mn.wordguess.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
-    <div className={dom.example}>
+  if (game === "whack") return <>
+    <ol className={styles.rules}>{mn.whack.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
+    <div className={styles.example}>
       <span className={portal.kicker}>{t.example}</span>
-      <ExampleRow />
-      <p className={styles.line}>{mn.wordguess.exampleLine}</p>
+      <WhackExample />
+      <p className={styles.line}>{mn.whack.exampleLine}</p>
     </div>
   </>;
-  if (game !== "dominoes") return null;
+  if (game !== "snowrun") return null;
   return <>
-    <ol className={styles.rules}>{mn.dominoes.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
-    <div className={dom.example}>
+    <ol className={styles.rules}>{mn.snowrun.rules.map((r, i) => <li key={i}><span>{i + 1}</span>{r}</li>)}</ol>
+    <div className={styles.example}>
       <span className={portal.kicker}>{t.example}</span>
-      <DominoBoard puzzle={example} spots={[{ a: 0, b: 1 }]} />
-      <p className={styles.line}>{mn.dominoes.exampleLine}</p>
+      <SnowRunExample />
+      <p className={styles.line}>{mn.snowrun.exampleLine}</p>
     </div>
-    <dl className={dom.legend}>{mn.dominoes.legend.map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
   </>;
 }
 
@@ -120,9 +112,13 @@ function summary(game: string, state: MiniState, results: NonNullable<MiniState[
     }
     return lines.join(" · ");
   }
-  if (game === "wordguess") {
-    const word = (state.progress as WordGuessProgress | undefined)?.word ?? "";
-    return results.solved ? mn.wordguess.breakdown(finish, bonus) : mn.wordguess.answer(word);
+  if (game === "snowrun") {
+    const best = (state.progress as SnowRunProgress | undefined)?.best ?? 0;
+    return mn.snowrun.breakdown(best, runPoints(best * 1000));
+  }
+  if (game === "whack") {
+    const p = state.progress as WhackProgress | undefined;
+    return p?.round ? mn.whack.collected(Math.max(0, p.round.earned), p.max) : mn.whack.collected(0, p?.max ?? 0);
   }
   return t.breakdown(finish, bonus);
 }
@@ -158,17 +154,35 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
 
   // Per player and day, so a refresh keeps the board
   const storageKey = `mcstnMini:${state?.day}:${token.slice(-12)}`;
-  const onSolved = useCallback((solution: DominoPlacement[] | UnblockMove[]) => {
+  const onSolved = useCallback((solution: UnblockMove[]) => {
     void run(() => miniSubmit(token, solution));
   }, [run, token]);
   const onGuess = useCallback((move: unknown) => run(() => miniMove(token, move)), [run, token]);
+  /** Snow run and whack: the last reply already says "done"; keep the game on screen until «Дүнгээ харах» */
+  const [runHeld, setRunHeld] = useState(false);
+  const onRunSent = useCallback((move: unknown) => { setRunHeld(true); return onGuess(move); }, [onGuess]);
+  // Whack: the round's start goes quietly too; after a reload it ends the lost round
+  const onWhackBegin = useCallback(async () => {
+    try {
+      const s = await miniMove(token, { begin: true });
+      setState(s);
+      setOffset(Date.parse(s.serverNow) - Date.now());
+      return s;
+    } catch { return null; }
+  }, [token]);
+  // Snow run: a run's start goes quietly (a failure only means a reload can't be caught)
+  const onRunBegin = useCallback(async (k: number) => {
+    try {
+      const s = await miniMove(token, { run: k, begin: true });
+      setState(s);
+      setOffset(Date.parse(s.serverNow) - Date.now());
+      return s;
+    } catch { return null; }
+  }, [token]);
 
-  // Boat race (§8.4): how-to → avatar pick → start → race overlay → results
+  // Завь ба бодлого (§8.4): how-to → start → race overlay → results
   const { session } = useSession();
   const { sound } = useCity();
-  const userId = session?.user.id ?? "";
-  const [picking, setPicking] = useState(false);
-  const [avatar, setAvatar] = useState<number | null>(null);
   /** The last gate's reply already says "done": keep the race up until its animation ends */
   const [raceHeld, setRaceHeld] = useState(false);
   /** The race closed while the server still says playing (the connection was lost) */
@@ -189,7 +203,7 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
 
   function close() { refreshGames(); onClose(); }
 
-  const game = state?.game ?? "dominoes";
+  const game = state?.game ?? "snowrun";
   const results = state?.results;
   let body: React.ReactNode = <div className={styles.card} aria-busy="true"><div className={styles.skeleton} /></div>;
 
@@ -198,20 +212,18 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
     <button className={portal.secondary} onClick={close}>{t.close}</button>
   </section>;
 
-  if (state?.phase === "intro") body = game === "boat" && picking ? <section className={styles.card}>
-    <AvatarPick userId={userId} busy={busy} onConfirm={(av) => { setAvatar(av); setRaceOff(false); void run(() => miniStart(token)); }} />
-  </section> : <section className={styles.card}>
+  if (state?.phase === "intro") body = <section className={styles.card}>
     <h2 className={styles.title}>{t.howTo}</h2>
     <HowTo game={game} />
     {state.ready === false && <p className={styles.line}>{t.notReady}</p>}
     <button className={portal.primary} disabled={busy || state.ready === false}
-      onClick={() => (game === "boat" ? setPicking(true) : void run(() => miniStart(token)))}>{game === "boat" ? mn.boat.next : t.start}</button>
+      onClick={() => { setRaceOff(false); void run(() => miniStart(token)); }}>{t.start}</button>
   </section>;
 
   const racing = game === "boat" && !!state?.data && !raceOff && (state.phase === "playing" || (state.phase === "done" && raceHeld));
   if (racing && state) body = <>
     <div className={styles.card} aria-busy="true"><div className={styles.skeleton} /></div>
-    <BoatRace state={state} avatar={avatar ?? savedAvatar(userId)} name={session?.user.name ?? ""} sound={sound}
+    <BoatRace state={state} name={session?.user.name ?? ""} sound={sound}
       onMove={onBoatMove} onDone={onBoatDone} />
   </>;
   if (game === "boat" && raceOff && state?.phase === "playing") body = <section className={styles.card}>
@@ -221,7 +233,6 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
 
   // Each game reads its own progress shape
   const linked = state?.progress as ConnectionsProgress | undefined;
-  const guessed = state?.progress as WordGuessProgress | undefined;
 
   if (state?.phase === "playing" && game === "unblock" && state.data && state.startedAt) body = <section className={styles.card}>
     <Unblock key={retryKey} puzzle={state.data as UnblockPuzzle} storageKey={storageKey} busy={busy}
@@ -238,24 +249,21 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
       devGroups={getDevAnswer() ? state.devSolution?.groups : undefined} />
   </section>;
 
-  if (state?.phase === "playing" && game === "wordguess" && state.data && guessed) body = <section className={styles.card}>
-    <WordGuess progress={guessed} busy={busy} onGuess={onGuess}
-      devWord={getDevAnswer() ? state.devSolution?.word : undefined} />
+  const whacking = game === "whack" && (state?.phase === "playing" || (state?.phase === "done" && runHeld));
+  if (whacking && state?.data && state.progress) body = <section className={styles.card}>
+    <Whack key={state.day} data={state.data as WhackData} progress={state.progress as WhackProgress} sound={sound}
+      devAuto={getDevAnswer() && !!state.devSolution} onBegin={onWhackBegin} onRound={onRunSent} onResults={() => setRunHeld(false)} />
   </section>;
 
-  if (state?.phase === "playing" && game === "dominoes" && state.data && state.startedAt) body = <section className={styles.card}>
-    <div className={styles.qHead}>
-      <span className={portal.kicker}>{t.elapsed}</span>
-      <Elapsed startedAt={state.startedAt} offset={offset} />
-    </div>
-    <Dominoes key={retryKey} puzzle={state.data as DominoPuzzle} storageKey={storageKey} busy={busy} onSolved={onSolved}
-      devSolution={getDevAnswer() ? state.devSolution?.placements : undefined}
-      serverFailing={state.check && !state.check.ok ? state.check.failing : undefined} />
+  const running = game === "snowrun" && (state?.phase === "playing" || (state?.phase === "done" && runHeld));
+  if (running && state?.data && state.progress) body = <section className={styles.card}>
+    <SnowRun key={state.day} data={state.data as SnowRunData} progress={state.progress as SnowRunProgress}
+      devAuto={getDevAnswer() && !!state.devSolution} onBegin={onRunBegin} onRun={onRunSent} onResults={() => setRunHeld(false)} />
   </section>;
 
-  if (state?.phase === "done" && results && !racing) body = <section className={styles.card} data-results>
+  if (state?.phase === "done" && results && !racing && !running && !whacking) body = <section className={styles.card} data-results>
     {results.bonus === MAX_BONUS && <Applause label={mn.trivia.bravo} />}
-    <p className={portal.kicker}>{results.expired ? t.resultsTitle : results.solved ? `${t.solved} · ${t.resultsTitle}` : t.over}</p>
+    <p className={portal.kicker}>{results.expired ? t.resultsTitle : game === "snowrun" ? `${mn.snowrun.allRuns} · ${t.resultsTitle}` : game === "whack" ? `${mn.whack.timeUp} · ${t.resultsTitle}` : results.solved ? `${t.solved} · ${t.resultsTitle}` : t.over}</p>
     <div className={styles.resultNums}>
       <div><strong>{results.durationMs === null ? "–" : clock(results.durationMs)}</strong><span>{t.time}</span></div>
       <div><strong>{formatNumber(results.score)}</strong><span>{t.points}</span></div>
@@ -270,13 +278,17 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
       {linked.found.map((g) => <GroupBar key={g.title} group={g} />)}
       {linked.missed.map((g) => <GroupBar key={g.title} group={g} missed />)}
     </div>}
-    {game === "wordguess" && guessed && <WordBoard progress={guessed} played />}
+    {game === "whack" && (state.progress as WhackProgress | undefined)?.round && (() => {
+      const r = (state.progress as WhackProgress).round!;
+      return <p className={styles.line} style={{ textAlign: "center" }}>{mn.whack.breakdown(r.snowmen, r.gold, r.gifts)}</p>;
+    })()}
     {game === "unblock" && state.data && state.submission && <ParkingLot puzzle={state.data as UnblockPuzzle}
       pos={replay(state.data as UnblockPuzzle, state.submission as UnblockMove[])} out small />}
-    {game === "dominoes" && state.data && state.submission && <DominoBoard puzzle={state.data as DominoPuzzle} spots={(state.data as DominoPuzzle).dominoes.map((_, d) => {
-      const p = (state.submission as DominoPlacement[]).find((x) => x.domino === d);
-      return p ? { a: p.a, b: p.b } : null;
-    })} />}
+    {game === "snowrun" && <ol className={styles.runList} aria-label={mn.snowrun.runs}>
+      {((state.progress as SnowRunProgress | undefined)?.runs ?? []).map((r, i) => <li key={i}>
+        <span>{mn.snowrun.run(i + 1)}</span><strong>{mn.snowrun.meters(r.m)}</strong>
+      </li>)}
+    </ol>}
     <p className={styles.line}>{mn.trivia.tomorrow}</p>
     <div className={styles.stack}>
       <button className={portal.primary} onClick={() => { refreshGames(); onOpenBoard(); }}>{mn.board.title}</button>

@@ -1,7 +1,10 @@
 // Салютын дуу — анхнаасаа унтраалттай, хэрэглэгч асаасан үед л тоглоно
+import { gameSound } from "./music";
+
 let ctx: AudioContext | null = null;
 
 export function playFireworks(bursts = 10) {
+  gameSound();
   ctx ??= new AudioContext();
   const audio = ctx;
   void audio.resume();
