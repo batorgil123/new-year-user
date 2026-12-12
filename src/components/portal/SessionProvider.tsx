@@ -13,7 +13,7 @@ export type WrapUp = { title: string; value: string; people: string[] };
 
 export type Profile = {
   name: string; company: string; hiredOn: string | null; highlights: string[];
-  /** Админд зөвхөн нууц үг тохируулах дэлгэц (/admin) харагдана */
+  /** Админ: DEV товч харагдана, /admin (нууц үг тохируулах) хуудсыг URL-аар нээж болно */
   admin?: boolean;
   department?: string;
   position?: string;
@@ -98,13 +98,13 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
 
   // Ширээний дугаар (тоймын карт, барилгын карт): ширээний дэлгэц нээгдсэний дараа, жишээ биш бол
   useEffect(() => {
-    if (!session || preview || profile?.admin) return;
+    if (!session || preview) return;
     let active = true;
     fetchReveal<TableContent>(session.token, "table")
       .then((r) => { if (active) setTable(r.open && !r.content.sample ? r.content.table : null); })
       .catch(() => { /* ширээний дэлгэц өөрөө алдаагаа харуулна */ });
     return () => { active = false; };
-  }, [session, preview, profile?.admin]);
+  }, [session, preview]);
 
   return <SessionContext.Provider value={{ session, profile, ready, preview, table, restoreError, startSession, logout }}>
     {children}

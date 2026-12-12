@@ -163,6 +163,11 @@
   gap: 6px;
 }
 
+/* The DEV button (developer mode only) takes its place in the row */
+.devSlot {
+  display: contents;
+}
+
 @media (max-width: 389px) {
   .chipSec {
     display: none;
