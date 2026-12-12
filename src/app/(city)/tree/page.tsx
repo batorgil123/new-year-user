@@ -7,5 +7,5 @@ import { useSession } from "@/components/portal/SessionProvider";
 // Centre Stage: өөрийн гацуур
 export default function TreePage() {
   const { session } = useSession();
-  return <ScreenFrame id="tree">{session && <DecoTree session={session} initialOwnerId={null} />}</ScreenFrame>;
+  return <ScreenFrame id="tree" hideBack>{session && <DecoTree session={session} initialOwnerId={null} />}</ScreenFrame>;
 }
