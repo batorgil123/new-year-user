@@ -26,30 +26,57 @@ const TABLE_NAMES = ["Мөнхөө", "Энхээ", "Саруул"];
 const TABLE_KEYS = ["tablemates", "members"];
 
 test.describe("backstage", () => {
-  test("email then password, test users in developer mode, the city above the card", async ({ page, player }) => {
+  test("email then password on a centered login card", async ({ page, player }) => {
     await openBackstage(page, "2026-12-10T12:00:00+08:00");
     // The title is on the page once (not again behind the splash)
     expect(await page.locator("body").innerText().then((t) => t.split("MCSTechNight").length - 1)).toBe(1);
-    // The top ~40% of the screen is city: the card is capped at 60% of it (it scrolls inside),
-    // 12px off the bottom
-    const card = (await page.locator("[aria-labelledby='login-title']").boundingBox())!;
-    expect(card.y / page.viewportSize()!.height).toBeGreaterThanOrEqual(0.38);
+    await expect.poll(async () => {
+      const card = (await page.locator("[aria-labelledby='login-title']").boundingBox())!;
+      return Math.abs(card.y + card.height / 2 - page.viewportSize()!.height / 2);
+    }).toBeLessThan(1);
 
     // Email first, the password only after "Үргэлжлүүлэх" (the check is stubbed: which domains
     // may sign in is backend config, and this account must stay passwordless)
     const password = page.getByLabel("Нууц үг", { exact: true });
-    await expect(password).toHaveCount(0);
+    await expect(password).toBeHidden();
+    const emailBox = (await page.getByLabel("Имэйл", { exact: true }).boundingBox())!;
+    const rememberBox = (await page.getByLabel("Имэйл сануулах").boundingBox())!;
+    expect(rememberBox.y - emailBox.y - emailBox.height).toBeLessThan(24);
     await page.route(`${API}/auth/check`, (route) => route.fulfill({ json: { next: "login" } }));
     await page.getByLabel("Имэйл").fill(player.session.user.email);
     await page.getByRole("button", { name: "Үргэлжлүүлэх" }).click();
     await expect(password).toBeVisible();
-    await expect(page.getByLabel("Имэйл")).toHaveAttribute("readonly", "");
+    await expect(page.getByLabel("Имэйл", { exact: true })).toBeHidden();
     await page.getByRole("button", { name: "Имэйл солих" }).click();
-    await expect(password).toHaveCount(0);
+    await expect(password).toBeHidden();
+    await expect(page.getByLabel("Имэйл", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Тест хэрэглэгчээр нэвтрэх" }).click();
-    await page.getByRole("button", { name: new RegExp(player.session.user.email) }).click();
-    await expect(page.getByText(/Тавтай морил/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Тест хэрэглэгчээр нэвтрэх" })).toHaveCount(0);
+    await page.route(`${API}/auth/login`, (route) => route.fulfill({ json: player.session }));
+    await page.getByLabel("Имэйл").fill(player.session.user.email);
+    await page.getByRole("button", { name: "Үргэлжлүүлэх" }).click();
+    await password.fill("test-password");
+    await page.getByRole("button", { name: "Нэвтрэх", exact: true }).click();
+    await expect(page).toHaveURL(/\/countdown$/);
+    await expect(tabBar(page).getByRole("button", { name: "Шинэ он" })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("button", { name: "DEV", exact: true })).toHaveCount(0);
+  });
+
+  test("first sign-in shows password creation and confirmation together", async ({ page }) => {
+    await openBackstage(page, "2026-12-10T12:00:00+08:00");
+    await page.route(`${API}/auth/check`, (route) => route.fulfill({ json: { next: "register" } }));
+    await page.getByLabel("Имэйл", { exact: true }).fill("new-user@example.mn");
+    await page.getByRole("button", { name: "Үргэлжлүүлэх" }).click();
+    await expect(page.getByLabel("Имэйл", { exact: true })).toBeHidden();
+    await page.getByLabel("Шинэ нууц үг", { exact: true }).fill("abcdef");
+    const confirm = page.getByLabel("Нууц үгээ давтана уу");
+    const create = page.getByRole("button", { name: "Нууц үг үүсгээд нэвтрэх" });
+    await expect(create).toBeDisabled();
+    await confirm.fill("abcdef");
+    await expect(create).toBeEnabled();
+    await page.getByRole("button", { name: "Имэйл солих" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(page.getByLabel("Имэйл", { exact: true })).toBeVisible();
   });
 
   test("counts to the party, 24 Dec 17:00, then says it has started", async ({ page }) => {
@@ -60,6 +87,33 @@ test.describe("backstage", () => {
     await expect(page.getByRole("status").filter({ hasText: "Шоу эхэллээ!" })).toBeVisible({ timeout: 10_000 });
     await expect(chip).toHaveText("Шоу эхэллээ!");
   });
+});
+
+test("mobile building card collapses and reopens above the navbar", async ({ page, player }) => {
+  await openCity(page, player, { showAnswer: false });
+  const nav = tabBar(page);
+  await nav.getByRole("button", { name: "Гацуур" }).click();
+  const card = page.locator("#building-sheet");
+  const action = card.getByRole("button", { name: "Тайзан дээр гарах" });
+  await expect(action).toBeVisible();
+  await card.getByRole("button", { name: "Хаах" }).click();
+  await expect(card).toBeHidden();
+
+  const restore = page.getByRole("button", { name: "Гацуур картыг дэлгэх" });
+  await expect(restore).toBeVisible();
+  await restore.click();
+  await expect(action).toBeVisible();
+  await expect(restore).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Хаах" }).click();
+  await nav.getByRole("button", { name: "Шинэ он" }).click();
+  await expect(card.getByRole("button", { name: "Тоололд орох" })).toBeVisible();
+
+  await nav.getByRole("button", { name: "Гацуур" }).click();
+  await expect(card).toBeHidden();
+  await expect(restore).toBeVisible();
+  await restore.click();
+  await expect(action).toBeVisible();
 });
 
 test.describe("games section", () => {
@@ -131,13 +185,13 @@ test.describe("agenda and table before the reveal", () => {
     await expect(page.getByText("Ширээний хүмүүс")).toBeVisible();
   });
 
-  test("DEV: «Нээлтийг урьдчилан харах» shows the real screens early", async ({ page, player }) => {
+  test("a test override shows the real screens early", async ({ page, player }) => {
     player.setNow("2026-12-16T12:00:00+08:00");
     await openCity(page, player, { showAnswer: false });
     await openScreen(page, "Хөтөч", "Хөтөлбөр нээх");
     await expect(page.getByText("Тун удахгүй...")).toBeVisible();
-    await page.getByRole("button", { name: "DEV", exact: true }).click();
-    await page.getByRole("button", { name: /Нээлтийг урьдчилан харах/ }).click();
+    await page.evaluate(() => sessionStorage.setItem("mcstnDevReveal", "1"));
+    await page.reload();
     await expect(page.getByText("Зочдыг угтах")).toBeVisible();
   });
 

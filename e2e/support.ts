@@ -103,7 +103,7 @@ export async function openCity(page: Page, player: Player, opts: { showAnswer: b
     { session: player.session, now: player.clock(), showAnswer: opts.showAnswer },
   );
   await page.goto("/");
-  await expect(page.getByText(/Тавтай морил/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Баярын хот" })).toBeVisible();
 }
 
 /** The game card (home sheet, or the games section once open), after it loaded the day. */

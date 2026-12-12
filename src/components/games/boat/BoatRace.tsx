@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Curtain } from "@/components/portal/ShowSet";
-import { formatNumber, type BoatData, type BoatMove, type BoatProgress, type MiniState } from "@/lib/games";
+import { formatNumber, getDevAnswer, type BoatData, type BoatMove, type BoatProgress, type MiniState } from "@/lib/games";
 import { mn } from "@/locales/mn";
 import { BoatEngine, LANE_COL, LETTER, NQ } from "./engine";
 import styles from "./boat.module.css";
@@ -41,7 +41,7 @@ export default function BoatRace({ state, avatar, name, sound, onMove, onDone }:
   const [keys, setKeys] = useState({ L: false, R: false });
   const [paused, setPaused] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const devLanes = state.devSolution?.lanes ?? null;
+  const devLanes = getDevAnswer() ? state.devSolution?.lanes ?? null : null;
 
   /** One gate at a time; an early gate waits and goes again, a failed request retries. */
   const send = useCallback((move: BoatMove) => {

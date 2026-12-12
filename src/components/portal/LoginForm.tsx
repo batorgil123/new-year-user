@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ApiError, apiPost } from "@/lib/api";
-import { devAllowed, devLogin, devUsers } from "@/lib/games";
 import type { EmailCheck, PortalSession } from "@/lib/session";
 import { mn } from "@/locales/mn";
 import { useCity } from "./CityShell";
@@ -28,25 +27,6 @@ function saveRemembered(email: string | null) {
     if (email) localStorage.setItem(rememberKey, email);
     else localStorage.removeItem(rememberKey);
   } catch { /* localStorage хаалттай */ }
-}
-
-// Нууц үгийн алхам гарахад имэйл+нууц үгийн хэсэг рүү зөөлөн, бага зэрэг удаан гүйлгэнэ
-const SCROLL_MS = 750;
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-function scrollToForm(body: HTMLElement, form: HTMLElement) {
-  const max = body.scrollHeight - body.clientHeight;
-  const to = Math.min(max, Math.max(0, body.scrollTop + form.getBoundingClientRect().top - body.getBoundingClientRect().top));
-  const from = body.scrollTop;
-  if (Math.abs(to - from) < 2) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { body.scrollTop = to; return; }
-  const start = performance.now();
-  const tick = (now: number) => {
-    const p = Math.min(1, (now - start) / SCROLL_MS);
-    body.scrollTop = from + (to - from) * easeInOut(p);
-    if (p < 1) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
 }
 
 // Имэйлээр нэвтрэх товчны дугтуйн тэмдэг
@@ -76,26 +56,37 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const [testUsers, setTestUsers] = useState<{ id: string; name: string; email: string }[] | null>(null);
-  const [showTestUsers, setShowTestUsers] = useState(false);
+  const steps = useRef<HTMLDivElement>(null);
+  const emailStep = useRef<HTMLDivElement>(null);
+  const passwordStep = useRef<HTMLDivElement>(null);
+  const focusEmail = useRef(false);
   const [error, setError] = useState(restoreError);
   const [working, setWorking] = useState(false);
 
-  // Developer mode: seed хийсэн туршилтын хэрэглэгчээр нууц үггүй нэвтрэх
-  useEffect(() => {
-    let active = true;
-    if (devAllowed) devUsers().then((u) => { if (active) setTestUsers(u); }).catch(() => { /* API dev горимд биш */ });
-    return () => { active = false; };
-  }, []);
+  useLayoutEffect(() => {
+    const viewport = steps.current;
+    const activeStep = step ? passwordStep.current : emailStep.current;
+    if (!viewport || !activeStep) return;
 
-  // Нууц үгийн алхам гарсны дараа (DOM-д орсон үед): focus (гүйлгэлтгүй) + зөөлөн гүйлгэлт
+    // Keep the previous pixel height as the transition's starting point.
+    const updateHeight = () => {
+      viewport.style.height = `${activeStep.getBoundingClientRect().height}px`;
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(activeStep);
+    return () => observer.disconnect();
+  }, [step]);
+
   useEffect(() => {
-    if (!step) return;
-    passwordInput.current?.focus({ preventScroll: true });
-    if (body.current && form.current) scrollToForm(body.current, form.current);
+    if (step) {
+      passwordInput.current?.focus({ preventScroll: true });
+    } else if (focusEmail.current) {
+      emailInput.current?.focus({ preventScroll: true });
+      focusEmail.current = false;
+    }
   }, [step]);
 
   /** Алхам 1: имэйл шинэ үү (нууц үг үүсгэнэ) эсвэл нууц үгтэй юу (нэвтэрнэ) */
@@ -132,24 +123,16 @@ export default function LoginForm() {
   }
 
   function changeEmail() {
-    setStep(null); setPassword(""); setConfirm(""); setError("");
+    focusEmail.current = true;
+    setStep(null); setPassword(""); setConfirm(""); setShowPassword(false); setError("");
   }
 
-  async function testLogin(testEmail: string) {
-    if (working) return;
-    setWorking(true); setError("");
-    try { await startSession(await devLogin(testEmail) as PortalSession); }
-    catch (reason) { setError(loginError(reason)); setWorking(false); }
-  }
+  const registering = step === "register";
+  const submitLabel = step
+    ? working ? mn.login.signingIn : registering ? mn.login.create : mn.login.signIn
+    : working ? mn.login.checking : mn.login.next;
 
-  // Имэйлийн алхамд имэйлийн доор, нууц үгийн алхамд нууц үгийн доор
-  const rememberBox = <label className={styles.remember}>
-    <input type="checkbox" checked={remember}
-      onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) saveRemembered(null); }} />
-    {mn.login.remember}
-  </label>;
-
-  return <section className={styles.login} aria-labelledby="login-title"><div ref={body} className={styles.loginBody}>
+  return <section className={styles.login} aria-labelledby="login-title"><div className={styles.loginBody}>
     <div className={styles.loginHead}>
       <p className={styles.kicker}>{mn.login.kicker}</p>
       <Image className={styles.logo} src="/techpack-logo-white.png" alt="TechPack" width={120} height={46} priority />
@@ -157,56 +140,46 @@ export default function LoginForm() {
     <h1 id="login-title" className={styles.loginTitle}><LitTitle size="md" /></h1>
     <p className={styles.countLabel}>{mn.show.countdown}</p>
     <BigCountdown seconds={party} doneText={mn.show.started} label={mn.show.countdown} />
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-    <form ref={form} className={styles.form} noValidate
+    <form className={styles.form} noValidate
       onSubmit={(e) => { e.preventDefault(); void (step ? submitPassword() : checkEmail()); }}>
-      <label htmlFor="login-email">{mn.login.emailLabel}</label>
-      <input id="login-email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
-        placeholder={mn.login.emailPlaceholder} value={email} readOnly={!!step}
-        onChange={(e) => { setEmail(e.target.value); setError(""); }} />
-      {!step ? <>
-        {rememberBox}
-        <button type="submit" className={styles.primary} disabled={working || !email.trim()}>
-          <MailMark />{working ? mn.login.checking : mn.login.next}
-        </button>
-      </> : <>
-        {step === "register" && <p className={styles.loginNote} aria-live="polite">{mn.login.newUser}</p>}
-        <label htmlFor="login-password">{step === "register" ? mn.login.newPasswordLabel : mn.login.passwordLabel}</label>
-        <div className={styles.passwordField}>
-          <input id="login-password" ref={passwordInput} type={showPassword ? "text" : "password"}
-            autoComplete={step === "register" ? "new-password" : "current-password"} value={password}
-            maxLength={step === "register" ? 8 : undefined}
-            onChange={(e) => { setPassword(e.target.value); setError(""); }} />
-          <button type="button" className={styles.linkBtn} aria-pressed={showPassword}
-            onClick={() => setShowPassword((v) => !v)}>{showPassword ? mn.login.hide : mn.login.show}</button>
+      <div ref={steps} className={styles.loginSteps} data-password={!!step}>
+        <div ref={emailStep} className={styles.emailStep} inert={!!step}>
+          <label htmlFor="login-email">{mn.login.emailLabel}</label>
+          <input id="login-email" ref={emailInput} type="email" inputMode="email" autoComplete="username"
+            autoCapitalize="none" spellCheck={false} placeholder={mn.login.emailPlaceholder} value={email}
+            onChange={(e) => { setEmail(e.target.value); setError(""); }} />
         </div>
-        {step === "register" && <>
-          <label htmlFor="login-confirm">{mn.login.confirmLabel}</label>
-          <input id="login-confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={8} value={confirm}
-            onChange={(e) => { setConfirm(e.target.value); setError(""); }} />
-        </>}
-        {rememberBox}
-        <button type="submit" className={styles.primary}
-          disabled={working || !password || (step === "register" && !confirm)}>
-          {working ? mn.login.signingIn : step === "register" ? mn.login.create : mn.login.signIn}
-        </button>
-        <div className={styles.loginActions}>
-          <button type="button" className={styles.linkBtn} disabled={working} onClick={changeEmail}>{mn.login.changeEmail}</button>
+        <div ref={passwordStep} className={styles.passwordStep} inert={!step}>
+          <div className={styles.loginActions}>
+            <label htmlFor="login-password">{registering ? mn.login.newPasswordLabel : mn.login.passwordLabel}</label>
+            <button type="button" className={styles.linkBtn} disabled={working} onClick={changeEmail}>{mn.login.changeEmail}</button>
+          </div>
+          <div className={styles.passwordField}>
+            <input id="login-password" ref={passwordInput} type={showPassword ? "text" : "password"}
+              autoComplete={registering ? "new-password" : "current-password"} value={password}
+              maxLength={registering ? 8 : undefined}
+              onChange={(e) => { setPassword(e.target.value); setError(""); }} />
+            <button type="button" className={styles.linkBtn} aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}>{showPassword ? mn.login.hide : mn.login.show}</button>
+          </div>
+          {registering && <>
+            <label htmlFor="login-confirm">{mn.login.confirmLabel}</label>
+            <input id="login-confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={8} value={confirm}
+              onChange={(e) => { setConfirm(e.target.value); setError(""); }} />
+            <p className={styles.loginNote}>{mn.login.newUser}</p>
+          </>}
         </div>
-        {step === "login" && <p className={styles.loginNote}>{mn.login.forgot}</p>}
-      </>}
-    </form>
-    {testUsers && testUsers.length > 0 && <div className={styles.testUsers}>
-      <button className={styles.secondary} aria-expanded={showTestUsers} onClick={() => setShowTestUsers((v) => !v)}>
-        {mn.login.testUsers}
+      </div>
+      <label className={styles.remember}>
+        <input type="checkbox" checked={remember}
+          onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) saveRemembered(null); }} />
+        {mn.login.remember}
+      </label>
+      <button type="submit" className={styles.primary}
+        disabled={working || (step ? !password || (registering && !confirm) : !email.trim())}>
+        {!step && <MailMark />}{submitLabel}
       </button>
-      {showTestUsers && <ul aria-label={mn.login.testUsersNote}>
-        {testUsers.map((u) => <li key={u.id}>
-          <button className={styles.testUser} disabled={working} onClick={() => void testLogin(u.email)}>
-            <strong>{u.name}</strong><small>{u.email}</small>
-          </button>
-        </li>)}
-      </ul>}
-    </div>}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+    </form>
   </div></section>;
 }

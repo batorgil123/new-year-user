@@ -6,7 +6,7 @@ import { useCity } from "@/components/portal/CityShell";
 import { useSession } from "@/components/portal/SessionProvider";
 import { Applause } from "@/components/portal/ShowSet";
 import {
-  formatNumber, miniMove, miniStart, miniState, miniSubmit, refreshGames,
+  formatNumber, getDevAnswer, miniMove, miniStart, miniState, miniSubmit, refreshGames,
   type BoatMove, type BoatProgress,
   type ConnectionsData, type ConnectionsProgress, type DominoPlacement, type DominoPuzzle, type MiniState,
   type UnblockMove, type UnblockPuzzle, type WordGuessProgress,
@@ -226,7 +226,7 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
   if (state?.phase === "playing" && game === "unblock" && state.data && state.startedAt) body = <section className={styles.card}>
     <Unblock key={retryKey} puzzle={state.data as UnblockPuzzle} storageKey={storageKey} busy={busy}
       timer={<Elapsed startedAt={state.startedAt} offset={offset} className="" />}
-      rejected={state.check?.ok === false} devPath={state.devSolution?.path} onSolved={onSolved} />
+      rejected={state.check?.ok === false} devPath={getDevAnswer() ? state.devSolution?.path : undefined} onSolved={onSolved} />
   </section>;
 
   if (state?.phase === "playing" && game === "connections" && state.data && linked) body = <section className={styles.card}>
@@ -235,12 +235,12 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
       <Mistakes progress={linked} />
     </div>
     <Connections data={state.data as ConnectionsData} progress={linked} busy={busy} onGuess={onGuess}
-      devGroups={state.devSolution?.groups} />
+      devGroups={getDevAnswer() ? state.devSolution?.groups : undefined} />
   </section>;
 
   if (state?.phase === "playing" && game === "wordguess" && state.data && guessed) body = <section className={styles.card}>
     <WordGuess progress={guessed} busy={busy} onGuess={onGuess}
-      devWord={state.devSolution?.word} />
+      devWord={getDevAnswer() ? state.devSolution?.word : undefined} />
   </section>;
 
   if (state?.phase === "playing" && game === "dominoes" && state.data && state.startedAt) body = <section className={styles.card}>
@@ -249,7 +249,7 @@ export default function MiniGame({ token, onClose, onOpenBoard }: {
       <Elapsed startedAt={state.startedAt} offset={offset} />
     </div>
     <Dominoes key={retryKey} puzzle={state.data as DominoPuzzle} storageKey={storageKey} busy={busy} onSolved={onSolved}
-      devSolution={state.devSolution?.placements}
+      devSolution={getDevAnswer() ? state.devSolution?.placements : undefined}
       serverFailing={state.check && !state.check.ok ? state.check.failing : undefined} />
   </section>;
 

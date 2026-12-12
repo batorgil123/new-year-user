@@ -278,17 +278,24 @@
 
 /* ---------- Нүүрний тайз ---------- */
 .frame {
+  --stage-bottom: 0px;
   position: absolute;
   inset: 0;
   z-index: 12;
   pointer-events: none;
 }
 
+@media (max-width: 899px) {
+  .frame[data-has-tabs] {
+    --stage-bottom: var(--tabs-h);
+  }
+}
+
 .gridL,
 .gridR {
   position: absolute;
   top: 0;
-  bottom: var(--tabs-h);
+  bottom: var(--stage-bottom);
   width: 12px;
   background:
     linear-gradient(90deg, rgba(0, 0, 0, 0.35) 1px, transparent 1px) 0 0 / 6px 6px,
@@ -310,7 +317,7 @@
   position: absolute;
   left: -12%;
   right: -12%;
-  bottom: calc(var(--tabs-h) - 6px);
+  bottom: max(0px, calc(var(--stage-bottom) - 6px));
   height: 30px;
   border-radius: 50% 50% 0 0 / 100% 100% 0 0;
   background:

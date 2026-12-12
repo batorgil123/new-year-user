@@ -35,6 +35,7 @@ export default defineConfig({
     },
     {
       command: "npm run dev",
+      env: { NEXT_PUBLIC_E2E_GAME_OVERRIDES: "true" },
       url: "http://localhost:3000",
       reuseExistingServer: true,
       timeout: 120_000,
