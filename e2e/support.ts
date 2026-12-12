@@ -116,12 +116,12 @@ export async function openCity(page: Page, player: Player, opts: { showAnswer: b
 }
 
 /** The game card (in the games section; the home sheet opens on the tower now), after it loaded the day. */
-export const dayCard = (page: Page) => page.locator("section[aria-label='Өдрийн тоглоом']");
+export const dayCard = (page: Page) => page.locator("section[aria-label='Өдрийн challenge']");
 
-/** Opens the games section (Тоглоом) from the tab bar, on one of its two tabs. */
-export async function openGames(page: Page, tab: "Өнөөдрийн тоглоом" | "Онооны самбар" = "Өнөөдрийн тоглоом") {
-  await page.getByRole("navigation").getByRole("button", { name: "Тоглоом" }).click();
-  await page.getByRole("button", { name: "Тоглоом нээх" }).click();
+/** Opens the games section (Challenge) from the tab bar, on one of its two tabs. */
+export async function openGames(page: Page, tab: "Өнөөдрийн challenge" | "Онооны самбар" = "Өнөөдрийн challenge") {
+  await page.getByRole("navigation").getByRole("button", { name: "Challenge" }).click();
+  await page.getByRole("button", { name: "Өрсөлдөх" }).click();
   await page.getByRole("tab", { name: tab }).click();
   await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
 }

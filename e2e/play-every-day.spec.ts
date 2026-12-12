@@ -25,7 +25,7 @@ test.describe("play every game day", () => {
 
       // Back in the games section: today is played, and the server kept the score
       await page.getByRole("button", { name: "Хаах" }).last().click();
-      await expect(card.getByRole("heading")).toHaveText("Өнөөдрийн тоглоом дууслаа");
+      await expect(card.getByRole("heading")).toHaveText("Өнөөдрийн challenge дууслаа");
       const attempt = await player.get<{ results?: { score: number } }>(game === "trivia" ? "/games/trivia/state" : "/games/mini/state");
       expect(attempt.results?.score).toBe(score);
     });
@@ -54,7 +54,7 @@ test.describe("outside the game days", () => {
     await openCity(page, player, { showAnswer: true });
     await openGames(page);
     const card = dayCard(page);
-    await expect(card.getByRole("heading")).toHaveText("Тоглоом удахгүй эхэлнэ");
+    await expect(card.getByRole("heading")).toHaveText("Challenge удахгүй эхэлнэ");
     await expect(card.getByRole("timer")).toBeVisible();
     await expect(card.getByRole("button", { name: "Тоглож эхлэх" })).toHaveCount(0);
     expect((await player.post("/games/trivia/start")).status()).toBeGreaterThanOrEqual(400);

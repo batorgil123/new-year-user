@@ -123,14 +123,14 @@ test.describe("games section", () => {
     await expect(page.getByRole("button", { name: "Онооны самбар" })).toHaveCount(0);
 
     await openGames(page);
-    await expect(page.getByRole("tab")).toHaveText(["Өнөөдрийн тоглоом", "Онооны самбар"]);
-    await expect(page.locator("section[aria-label='Өдрийн тоглоом'] ol")).toBeVisible(); // the 11-day strip
+    await expect(page.getByRole("tab")).toHaveText(["Өнөөдрийн challenge", "Онооны самбар"]);
+    await expect(page.locator("section[aria-label='Өдрийн challenge'] ol")).toBeVisible(); // the 11-day strip
     await page.getByRole("tab", { name: "Онооны самбар" }).click();
     await expect(page.locator("#board-title")).toHaveText("Онооны самбар");
     // Arrow keys move between the tabs
     await page.getByRole("tab", { name: "Онооны самбар" }).press("ArrowLeft");
-    await expect(page.getByRole("tab", { name: "Өнөөдрийн тоглоом" })).toBeFocused();
-    await expect(page.getByRole("tab", { name: "Өнөөдрийн тоглоом" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Өнөөдрийн challenge" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Өнөөдрийн challenge" })).toHaveAttribute("aria-selected", "true");
   });
 });
 

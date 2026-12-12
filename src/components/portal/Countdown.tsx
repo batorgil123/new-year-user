@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { nowMs } from "@/lib/games";
 import styles from "./new-year.module.css";
 
-/** 24 Dec 2026, 18:00 Ulaanbaatar: the party (guests welcomed, as in the backend's show schedule) */
-export const showStart = Date.parse("2026-12-24T18:00:00+08:00");
-export const newYear = Date.parse("2027-01-01T00:00:00+08:00");
+/** 24 Dec 2026, 17:00 Ulaanbaatar: the party */
+export const showStart = Date.parse("2026-12-24T17:00:00+08:00");
+// Тооллын төгсгөл: 24 Dec 2026, 18:00 Ulaanbaatar (шинэ оны баярын үдэшлэг)
+export const newYear = Date.parse("2026-12-24T18:00:00+08:00");
 
 /** Seconds left to `target` (DEV clock aware), ticking every second; null before the first tick. */
 export function useCountdown(target: number, onZero?: () => void) {

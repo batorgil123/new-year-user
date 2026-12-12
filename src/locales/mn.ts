@@ -15,9 +15,9 @@ const months = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 
 export const mn = {
   games: {
-    kicker: "Өдрийн тоглоом",
+    kicker: "Өдрийн challenge",
     todayKicker: (day: string) => `Өнөөдөр · ${dateLabel(day)}`,
-    soonTitle: "Тоглоом удахгүй эхэлнэ",
+    soonTitle: "Challenge удахгүй эхэлнэ",
     soonLine: "12-р сарын 14-нөөс өдөр бүр нэг тоглоом. Оноо цуглуулаад шагнал аваарай!",
     soonUnits: ["Өдөр", "Цаг", "Мин"] as const,
     /** Before 12:00 on a game day */
@@ -28,10 +28,10 @@ export const mn = {
     resume: "Үргэлжлүүлэх",
     seeResult: "Дүнгээ харах",
     notReady: "Тоглоом бэлтгэгдэж байна",
-    playedTitle: "Өнөөдрийн тоглоом дууслаа",
-    playedLine: "Маргааш шинэ тоглоом нээгдэнэ. Уулзъя!",
+    playedTitle: "Өнөөдрийн challenge дууслаа",
+    playedLine: "Маргааш шинэ challenge нээгдэнэ. Уулзъя!",
     closedTitle: "Эцсийн дүн",
-    closedLine: "Тоглоом 12-р сарын 24-нд 15:00-д дууслаа. Оройн 18:00-д баяраар уулзъя!",
+    closedLine: "Challenge 12-р сарын 24-нд 15:00-д дууслаа. Орой 18:00-д MCS TechNight шоу дээр уулзацгаая!",
     map: {
       label: "Тоглоомын зам: 12-р сарын 14-өөс 24 хүртэл",
       today: "Өнөөдөр",
@@ -385,13 +385,12 @@ export const mn = {
     soundOff: "Дуу, зул сарын хөгжим унтраах",
   },
   hub: {
-    tab: "Тоглоом",
-    place: "Булангийн кафе",
-    title: "Тоглоом",
-    line: "Өдөр бүр нэг тоглоом, нэг онооны самбар. 50 хүнд мөнгөн шагнал.",
-    action: "Тоглоом нээх",
+    tab: "Challenge",
+    title: "Challenge",
+    line: "Challenge-д оролцож оноо цуглуулаад шилдэг 50 хүнийн нэг болоорой!",
+    action: "Өрсөлдөх",
     tabsLabel: "Тоглоомын хэсэг",
-    today: "Өнөөдрийн тоглоом",
+    today: "Өнөөдрийн challenge",
     board: "Онооны самбар",
     back: "Хот руу буцах",
   },
