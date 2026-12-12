@@ -883,7 +883,9 @@
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* Баганын тоо товчны тоогоор: цэс өөрчлөгдөхөд хоосон зай үлдэхгүй */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   height: var(--tabs-h);
   padding: 6px 4px env(safe-area-inset-bottom);
   background: rgba(13, 26, 61, 0.97);
@@ -910,17 +912,6 @@
 .tabs button[aria-current="true"] {
   background: var(--sky-1);
   color: var(--gold);
-}
-
-.tabs button[aria-current="true"]::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  width: 20px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--gold);
-  box-shadow: 0 0 8px var(--gold);
 }
 
 /* ---------- Сегментийн дэлгэц ---------- */

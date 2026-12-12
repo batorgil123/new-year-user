@@ -6,6 +6,7 @@ import { Sample } from "@/components/portal/profile";
 import Reveal from "@/components/portal/Reveal";
 import { featureById } from "@/components/portal/routes";
 import { useSession } from "@/components/portal/SessionProvider";
+import TableSeat from "@/components/portal/TableSeat";
 import type { AgendaContent } from "@/lib/games";
 import styles from "@/components/portal/new-year.module.css";
 
@@ -25,5 +26,6 @@ export default function AgendaPage() {
         </section>
       </>}
     </Reveal>}
+    <TableSeat />
   </ScreenFrame>;
 }

@@ -35,7 +35,7 @@ export default function GamesHub({ token, tab, onTab, onClose, onPlay, onOpenAdm
       <div className={portal.screenInner}>
         <header className={portal.screenHead}>
           <button className={portal.iconBtn} aria-label={t.back} onClick={onClose}><PixelIcon name="back" size={18} /></button>
-          <div><p className={portal.kicker}>{t.place}</p><h1 id="hub-title">{t.title}</h1></div>
+          <div><h1 id="hub-title">{t.title}</h1></div>
         </header>
 
         <div className={styles.hubTabs} role="tablist" aria-label={t.tabsLabel} onKeyDown={onKey}>

@@ -8,7 +8,7 @@ import PixelIcon from "@/components/city/PixelIcon";
 import { playFireworks } from "@/components/city/sound";
 import { mn } from "@/locales/mn";
 import { newYear, pad, showStart, splitTime, useCountdown } from "./Countdown";
-import { featureById, featureForPath, features, labels, safeNext, snowPaths } from "./routes";
+import { featureById, featureForPath, labels, safeNext, snowPaths, tabFeatures } from "./routes";
 import { useSession } from "./SessionProvider";
 import { Curtain, LitTitle, Splash, StageFrame, Sweep, type CurtainPhase } from "./ShowSet";
 import Snow from "./Snow";
@@ -246,7 +246,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
         {showPage ? children : <p role="status" className={styles.status}>Уншиж байна…</p>}
 
         {showTabs && <nav className={styles.tabs} aria-label="Баярын хот">
-          {features.map((f) => <button key={f.id} aria-current={selected === f.id || undefined} onClick={() => tabClick(f.id)}>
+          {tabFeatures.map((f) => <button key={f.id} aria-current={selected === f.id || undefined} onClick={() => tabClick(f.id)}>
             <PixelIcon name={f.icon} size={22} /><span>{f.tab}</span>
           </button>)}
         </nav>}
@@ -268,7 +268,7 @@ export function ScreenFrame({ id, children }: { id: BuildingId; children: ReactN
       <div className={styles.screenInner}>
         <header className={styles.screenHead}>
           <button className={styles.iconBtn} aria-label="Хот руу буцах" onClick={() => home(id)}><PixelIcon name="back" size={18} /></button>
-          <div><p className={styles.kicker}>{feature.place}</p><h1>{feature.title}</h1></div>
+          <div><h1>{feature.title}</h1></div>
         </header>
         {children}
       </div>
