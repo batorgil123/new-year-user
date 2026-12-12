@@ -7,10 +7,11 @@ import type { BuildingId, CityPick } from "@/components/city/cityEngine";
 import PixelIcon from "@/components/city/PixelIcon";
 import { playFireworks } from "@/components/city/sound";
 import { setMusic } from "@/components/city/music";
+import DevPanel from "@/components/games/DevPanel";
 import { mn } from "@/locales/mn";
 import { newYear, pad, showStart, splitTime, useCountdown } from "./Countdown";
 import { featureById, featureForPath, labels, safeNext, snowPaths, tabFeatures } from "./routes";
-import { useSession } from "./SessionProvider";
+import { sessionKey, useSession } from "./SessionProvider";
 import { Curtain, LitTitle, Splash, StageFrame, Sweep, type CurtainPhase } from "./ShowSet";
 import Snow from "./Snow";
 import styles from "./new-year.module.css";
@@ -80,7 +81,7 @@ const underPath = (pathname: string, path: string) => pathname === path || pathn
 export default function CityShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { profile, ready, logout } = useSession();
+  const { session, profile, ready, preview, logout } = useSession();
   const [picked, setPicked] = useState<CityPick | null>("tower");
   const [collapsedSheets, setCollapsedSheets] = useState<Partial<Record<CityPick | "home", boolean>>>({});
   // Шоу шөнө болдог тул анхнаасаа шөнийн горим
@@ -119,11 +120,10 @@ export default function CityShell({ children }: { children: ReactNode }) {
   const sheetId = selected ?? "home";
   const sheetCollapsed = collapsedSheets[sheetId] === true;
 
-  // Нэвтрэлт: нэвтрээгүй бол /login, нэвтэрсэн бол /login-оос гарна, админ зөвхөн /admin
+  // Нэвтрэлт: нэвтрээгүй бол /login, нэвтэрсэн бол /login-оос гарна
   useEffect(() => {
     if (!ready) return;
     if (isLogin) leaving.current = false;
-    if (profile?.admin) { router.replace("/admin"); return; }
     if (profile && isLogin) {
       router.replace(safeNext(new URLSearchParams(window.location.search).get("next")) ?? featureById.tower.path);
     } else if (!profile && !isLogin && !leaving.current) {
@@ -228,7 +228,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
     router.replace("/login");
   }
 
-  const signedIn = !!profile && !profile.admin;
+  const signedIn = !!profile;
   const showTabs = !splash && signedIn && !isLogin;
   const snow = !signedIn || snowPaths.some((p) => underPath(pathname, p));
   // Нэвтрэлт шийдэгдэх хүртэл (эсвэл redirect хийж байх үед) хуудсыг харуулахгүй
@@ -250,6 +250,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
           </div>
           <div className={styles.topRight}>
             {signedIn && <>
+              <span id="dev-slot" className={styles.devSlot} />
               <button className={styles.iconBtn} aria-pressed={night} aria-label={night ? "Өдрийн горим" : "Шөнийн горим"} onClick={() => setNight((n) => !n)}>
                 <PixelIcon name={night ? "sun" : "moon"} size={20} />
               </button>
@@ -268,6 +269,7 @@ export default function CityShell({ children }: { children: ReactNode }) {
             <PixelIcon name={f.icon} size={22} /><span>{f.tab}</span>
           </button>)}
         </nav>}
+        {signedIn && session?.user.dev && !preview && <DevPanel token={session.token} email={session.user.email} sessionKey={sessionKey} />}
       </>}
       {curtain && <Curtain key={curtain.key} phase={curtain.phase} />}
       {splash && <Splash onDone={endSplash} />}

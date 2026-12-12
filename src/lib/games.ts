@@ -1,6 +1,6 @@
 // Games API client. The server decides the game day; the browser only displays it.
 import type { Pop, Tally } from "@/components/games/whack/rules";
-import { ApiError, API_URL } from "@/lib/api";
+import { ApiError, apiGet, apiPost, API_URL } from "@/lib/api";
 
 export type GameType = "trivia" | "snowrun" | "connections" | "whack" | "unblock" | "boat";
 export type CalendarStatus = "played" | "missed" | "today" | "locked";
@@ -54,11 +54,9 @@ const devRevealKey = "mcstnDevReveal";
 /** Fired when games data may have changed (DEV changes, a finished game) */
 export const devChangeEvent = "mcstn-dev-change";
 export const refreshGames = () => window.dispatchEvent(new Event(devChangeEvent));
-const testOverrides = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_E2E_GAME_OVERRIDES === "true";
 
 /** The overridden clock keeps ticking from the moment it was set, so game timers work. */
 export function getDevNow(): string | null {
-  if (!testOverrides) return null;
   try {
     const raw = sessionStorage.getItem(devNowKey);
     if (!raw) return null;
@@ -67,15 +65,31 @@ export function getDevNow(): string | null {
   } catch { return null; }
 }
 
+export function setDevNow(iso: string | null) {
+  try {
+    if (iso) sessionStorage.setItem(devNowKey, JSON.stringify({ iso, setAt: Date.now() }));
+    else sessionStorage.removeItem(devNowKey);
+  } catch { /* sessionStorage closed */ }
+  refreshGames();
+}
+
 export function getDevAnswer(): boolean {
-  if (!testOverrides) return false;
   try { return sessionStorage.getItem(devAnswerKey) === "1"; } catch { return false; }
+}
+
+export function setDevAnswer(on: boolean) {
+  try { if (on) sessionStorage.setItem(devAnswerKey, "1"); else sessionStorage.removeItem(devAnswerKey); } catch { /* closed */ }
+  refreshGames();
 }
 
 /** DEV: see the agenda and table screens before their reveal date (the server checks DEV_MODE). */
 export function getDevReveal(): boolean {
-  if (!testOverrides) return false;
   try { return sessionStorage.getItem(devRevealKey) === "1"; } catch { return false; }
+}
+
+export function setDevReveal(on: boolean) {
+  try { if (on) sessionStorage.setItem(devRevealKey, "1"); else sessionStorage.removeItem(devRevealKey); } catch { /* closed */ }
+  refreshGames();
 }
 
 /** The DEV clock if one is set, else the real time (for countdowns shown in the browser). */
@@ -278,3 +292,14 @@ export type AgendaContent = {
 export type TableContent = { sample: boolean; table: number | null; members: string[]; gameTime: string };
 export type Reveal<C> = { id: RevealId; revealAt: string } & ({ open: false } | { open: true; content: C });
 export const fetchReveal = <C>(token: string, id: RevealId) => gamesFetch<Reveal<C>>(`/winter/reveal/${id}`, token);
+
+export const devUsers = (token: string) => apiGet<{ id: string; name: string; email: string }[]>("/games/dev/users", token);
+export const devSchedule = (token: string) => apiGet<{ day: string; game: GameType }[]>("/games/dev/schedule", token);
+export const devLogin = (token: string, email: string) => apiPost<unknown>("/games/dev/login", { email }, token);
+export const devFill = (token: string) => gamesFetch<{ players: number; upTo: string }>("/games/dev/fill", token, "POST");
+export const devClear = (token: string) => gamesFetch<{ removed: number }>("/games/dev/clear", token, "POST");
+export const devReset = (token: string, day: string) =>
+  apiPost<{ day: string; reset: boolean }>("/games/dev/reset", { day }, token);
+/** Deletes the test accounts' attempts for days after today (the DEV clock's today) */
+export const devCleanFuture = (token: string) =>
+  gamesFetch<{ after: string; removed: number }>("/games/dev/clean-future", token, "POST");
