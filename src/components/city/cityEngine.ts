@@ -1,11 +1,20 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { companyById, towerSigns, type CompanyId } from "@/config/companies";
+import { nowMs } from "@/lib/games";
+import { buildCityFun, type CityFun } from "./cityFun";
+import { CAR_LOOPS, CROSSWALKS, PAVEMENTS, WALKS, poseAt, type Walk } from "./cityLife";
 import { drawPixelText, pixelTextWidth } from "./pixelFont";
 
 // Хотын барилга бүр нэг feature нээнэ
 export type BuildingId = "tower" | "hall" | "tree" | "cafe" | "neighbour" | "blocks";
+/** Хотод дарж сонгох зүйл: feature-тэй барилга эсвэл компанийн самбар */
+export type CityPick = BuildingId | CompanyId;
 
 type Options = {
-  onSelect: (id: BuildingId | null) => void;
+  onSelect: (id: CityPick | null) => void;
+  /** Шоу эхлэх мөч — LED нь дээд талын чиптэй ижил тоолно */
+  showStart: number;
   newYear: number;
 };
 
@@ -20,30 +29,54 @@ const PAL = {
   pine: 0x1f4a35, trunk: 0x4a3626, red: 0xc8323c, gold: 0xffd34d,
 };
 const LIT = ["#ffc46b", "#ffe2a8"];
+/** Ordinary evening windows: some bright, some a dimmer lamp further in the room */
+const EVENING = ["#ffc46b", "#ffe2a8", "#c9924f", "#a8773f"];
+/** A lit window makes its neighbour this much likelier to be lit: one flat, 2–3 windows */
+const SAME_FLAT = 0.4;
 const FILL: Record<FacadeStyle, string> = {
   panel: PAL.panel, tan: PAL.tan, brick: PAL.brick, civic: PAL.civic, podium: "#f3f2ee", spine: "#f3f2ee", glass: "#1c5866", green: "#1f5e47",
 };
 const BULBS = ["#ffd34d", "#c8323c", "#ffe2a8", "#8fd0ff", "#a6e39a"].map((c) => new THREE.Color(c));
 
 // Тухайн барилга руу ойртох zoom (1.1–1.8)
-const ZOOM: Record<BuildingId, number> = { tower: 1.12, neighbour: 1.3, hall: 1.6, tree: 1.65, cafe: 1.8, blocks: 1.4 };
+// Цамхгийн самбарууд жижиг тул илүү ойртоно — лого уншигдана
+const ZOOM: Record<CityPick, number> = {
+  tower: 1.12, neighbour: 1.3, hall: 1.6, tree: 1.65, cafe: 1.8, blocks: 1.4,
+  mcs: 2.4, techpack: 2.4, artiors: 2.4, powerintel: 2.4, em: 2.4, verticalharvest: 1.8, eschool: 1.7,
+};
 const CAM_UP = 50;
 const CAM_OUT = 60;
 const BURSTS = 10;
 const PER_BURST = 80;
 const FIRE_LIFE = 1.8;
 
+// Явган зам (cityLife.ts), сургуулийн хашаанд саад болохгүйгээр байрласан
 const TREES: [number, number, number][] = [
-  [-21, -19, 1], [-18, -20, 0.8], [-21.5, -10, 1.1], [-21, 1, 0.9], [-20.5, 6, 1], [-21, 15, 1.2],
-  [-19, 21, 0.9], [-12, 21, 1], [-7, 19, 0.8], [-1, 21, 1.1], [9.5, 20.5, 0.9], [13, 20, 1],
-  [20.5, 20.5, 1.2], [21.5, 10, 0.9], [21, 2, 1], [21, -8, 1.1], [20.5, -16, 0.9], [16, -20, 1],
+  [-23.3, -13.6, 0.9], [-17.2, -14.2, 0.8], [-21.5, -10, 1.1], [-21, 1, 0.9], [-20.5, 6, 1], [-21, 15, 1.2],
+  [-19, 21, 0.9], [-12, 21, 1], [-8.3, 23.2, 0.8], [-1.2, 23.3, 1.1], [7.2, 23.4, 0.9], [13, 20, 1],
+  [19.6, 22.3, 1.2], [21.5, 10, 0.9], [21, 2, 1], [21, -8, 1.1], [22.6, -18.4, 0.9], [16, -20, 1],
   [4, -19, 0.8], [-9, -19.5, 1], [-1.5, 13.6, 0.7], [7.2, 13, 0.75], [-11.6, 14.5, 0.8], [11.8, 1.5, 0.7],
-  [-7.8, 1.6, 0.7], [6.8, -5.2, 0.6],
+  [-7.3, 0.2, 0.6], [6.97, -4.6, 0.45],
 ];
-const CARS: [number, number, boolean][] = [
-  [-19, 2.8, false], [-12.5, 4, false], [-5, 2.8, false], [6.5, 4, false], [14.5, 2.8, false], [20, 4, false],
-  [9, -15, true], [10.2, -3.5, true], [9, 13, true], [10.2, 19, true], [-11, -14, true], [-9.8, 15, true],
-];
+const COATS = ["#2f4a6b", "#3c6e71", "#d9a441", "#8e4636", "#1f4a35", "#5a6678", "#e6e2d6", "#c9a874"].map((c) => new THREE.Color(c));
+const SKIN = ["#f1c9a5", "#d9a77c", "#b9835a"].map((c) => new THREE.Color(c));
+const KNIT = ["#c8323c", "#ffd34d", "#f4f7fb", "#3f909d", "#1c2533"].map((c) => new THREE.Color(c));
+const CAR_COLORS = ["#2f4a6b", "#e6e2d6", "#3c6e71", "#d9a441", "#5a6678", "#8e4636"].map((c) => new THREE.Color(c));
+/** Явган замын дээд гадаргуу — хүмүүс энэ өндөрт алхана */
+const PAVE_Y = 0.08;
+/** Самбарын нэг пикселийн хэмжээ (хотын нэгжээр); бүх самбар ижил пиксел нягтаршилтай */
+const SIGN_PAD = 2;
+/** Компанийн пиксел логоны нэг пикселийн хэмжээ (хотын нэгжээр) */
+const LOGO_TEXEL = 0.07;
+/** Нурууны хана дээрх логоны 1px хүрээ: цагаан ханан дээр өдөр үл үзэгдэнэ, шөнө гэрэлтэнэ */
+const LOGO_HALO = "#fff4d6";
+/** Нурууны самбаруудын хоорондын зай; ардын хана хоорондоо нийлж цонх цухуйхгүй */
+const SIGN_GAP = 0.75;
+const UP = new THREE.Vector3(0, 1, 0);
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+
+type People = { body: THREE.InstancedMesh; head: THREE.InstancedMesh; hat: THREE.InstancedMesh; legs: THREE.InstancedMesh[]; arms: THREE.InstancedMesh[] };
+type Cars = { body: THREE.InstancedMesh; cabin: THREE.InstancedMesh; roof: THREE.InstancedMesh };
 
 function rng(seed: number) {
   return () => {
@@ -103,9 +136,19 @@ export class CityEngine {
   private fireStart = -1;
   private led!: { ctx: CanvasRenderingContext2D; tex: THREE.Texture };
   private ledSecond = -1;
+  /** Зул сарын үзэгдлүүд: тоглоомын талбай, цасан хүн, чарга, тэшүүр, Санта, зах */
+  private fun!: CityFun;
   private tipLight!: THREE.MeshBasicMaterial;
   private spot!: THREE.MeshBasicMaterial;
   private pool!: THREE.MeshBasicMaterial;
+  private growLight!: THREE.MeshBasicMaterial;
+  private signFrame = new THREE.MeshLambertMaterial({ color: PAL.ink });
+  private spineWall = new THREE.MeshLambertMaterial({ color: FILL.spine });
+  private walkers: { walk: Walk; offset: number }[] = [];
+  private people!: People;
+  private carSlots: { loop: (typeof CAR_LOOPS)[number]; offset: number }[] = [];
+  private cars!: Cars;
+  private tmp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(), pose: { x: 0, z: 0, yaw: 0 } };
 
   private nightGoal = 0;
   private nightT = 0;
@@ -148,11 +191,16 @@ export class CityEngine {
     this.buildTower();
     this.buildCivic();
     this.buildBlocks();
+    this.buildCompanies();
     this.buildTrees();
     this.buildCars();
+    this.buildPeople();
+    this.fun = buildCityFun(this.scene);
     this.buildRoofBoxes();
     this.buildSnow();
     this.buildFireworks();
+    // Хөдөлгөөнгүй горимд хүмүүс, машин эхний байрлалдаа зогсоно
+    this.updateLife(0);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -176,7 +224,7 @@ export class CityEngine {
     this.dirty = true;
   }
 
-  focus(id: BuildingId | null, group?: THREE.Object3D) {
+  focus(id: CityPick | null, group?: THREE.Object3D) {
     if (!id) {
       this.targetGoal.set(2, 5, 1);
       this.zoomGoal = 1;
@@ -285,14 +333,32 @@ export class CityEngine {
     dashes.forEach((m, i) => dash.setMatrixAt(i, m));
     this.scene.add(dash);
 
+    // Цэвэрлэсэн явган зам (хүмүүс зөвхөн эн дээгүүр алхана) ба машингүй салаан дээрх гарц
+    const { m, q, v, s } = this.tmp;
+    const pave = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xcfd5de }), PAVEMENTS.length);
+    PAVEMENTS.forEach(([x0, x1, z0, z1], i) => pave.setMatrixAt(i, m.compose(v.set((x0 + x1) / 2, PAVE_Y / 2, (z0 + z1) / 2), q, s.set(x1 - x0, PAVE_Y, z1 - z0))));
+    pave.receiveShadow = true;
+    const bars: THREE.Matrix4[] = [];
+    for (const [x0, x1, z0, z1, alongX] of CROSSWALKS) {
+      for (const f of [0.25, 0.5, 0.75]) {
+        bars.push(alongX
+          ? new THREE.Matrix4().compose(v.set((x0 + x1) / 2, 0.065, z0 + (z1 - z0) * f), q, s.set(x1 - x0 - 0.3, 0.012, 0.15))
+          : new THREE.Matrix4().compose(v.set(x0 + (x1 - x0) * f, 0.065, (z0 + z1) / 2), q, s.set(0.15, 0.012, z1 - z0 - 0.3)));
+      }
+    }
+    const zebra = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xe7ebf0 }), bars.length);
+    bars.forEach((b, i) => zebra.setMatrixAt(i, b));
+    this.scene.add(pave, zebra);
+
     // Гудамжны гэрэл — шөнө асна
     this.lampBulbs = new THREE.MeshBasicMaterial({ color: 0x9aa3ae });
     const lampXs = [-17, -13.5, -6, -1.5, 6, 12.5, 17];
     const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 2.2, 0.14), new THREE.MeshLambertMaterial({ color: 0x3a4352 }), lampXs.length);
     const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.26, 0.34), this.lampBulbs, lampXs.length);
+    // Явган замын хашлага талд — алхаж буй хүмүүстэй мөргөлдөхгүй
     lampXs.forEach((x, i) => {
-      posts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1.1, 4.95));
-      heads.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 2.3, 4.95));
+      posts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 1.1, 4.82));
+      heads.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 2.3, 4.82));
     });
     posts.castShadow = true;
     this.scene.add(posts, heads);
@@ -318,43 +384,46 @@ export class CityEngine {
       b.fillStyle = FILL[style];
     }
     b.fillRect(0, 0, W, H);
+    // Evening: only some windows lit, in small groups (midnight lights them all: allLit)
+    let prevLit = false;
     const win = (x: number, y: number, w: number, h: number, dark: string, litChance: number) => {
       b.fillStyle = dark;
       b.fillRect(x, y, w, h);
-      const color = LIT[Math.floor(this.rand() * LIT.length)];
-      all.ctx.fillStyle = color;
+      all.ctx.fillStyle = LIT[Math.floor(this.rand() * LIT.length)];
       all.ctx.fillRect(x, y, w, h);
-      if (this.rand() < litChance) { lit.ctx.fillStyle = color; lit.ctx.fillRect(x, y, w, h); }
+      prevLit = this.rand() < litChance + (prevLit ? SAME_FLAT : 0);
+      if (prevLit) { lit.ctx.fillStyle = EVENING[Math.floor(this.rand() * EVENING.length)]; lit.ctx.fillRect(x, y, w, h); }
     };
     for (let r = 0; r < rows; r++) {
+      prevLit = false;
       for (let c = 0; c < cols; c++) {
         const x = c * S;
         const y = r * S;
         switch (style) {
           case "panel":
             b.fillStyle = "#c6bdac"; b.fillRect(x, y + S - 1, S, 1); b.fillRect(x + S - 1, y, 1, S);
-            win(x + 2, y + 2, 4, 4, "#3b4656", 0.32);
+            win(x + 2, y + 2, 4, 4, "#3b4656", 0.11);
             b.fillStyle = "#f1ede4"; b.fillRect(x + 2, y + 6, 4, 1);
             break;
           case "tan":
-            win(x + 1, y + 2, 6, 4, "#3e4452", 0.5);
+            win(x + 1, y + 2, 6, 4, "#3e4452", 0.16);
             break;
           case "brick":
             b.fillStyle = "#e8dcc8"; b.fillRect(x + 1, y + 1, 6, 6);
-            win(x + 2, y + 2, 4, 4, "#2f3542", 0.35);
+            win(x + 2, y + 2, 4, 4, "#2f3542", 0.13);
             break;
           case "civic":
-            win(x + 3, y + 1, 2, 6, "#4a5568", 0.4);
+            win(x + 3, y + 1, 2, 6, "#4a5568", 0.12);
             break;
           case "podium":
             b.fillStyle = "#e1e0da"; b.fillRect(x, y + S - 1, S, 1);
             break;
           case "spine":
-            win(x + 3, y + 2, 2, 3, "#2b3442", 0.3);
+            win(x + 3, y + 2, 2, 3, "#2b3442", 0.08);
             break;
           case "glass":
           case "green": {
-            win(x + 1, y + 1, 6, 5, "rgba(10,40,48,.35)", 0.36);
+            win(x + 1, y + 1, 6, 5, "rgba(10,40,48,.35)", 0.07);
             b.fillStyle = "rgba(255,255,255,.35)"; b.fillRect(x, y + S - 1, S, 1);
             b.fillStyle = "rgba(8,30,36,.55)"; b.fillRect(x, y, 1, S);
             if (style === "glass" && r % 3 === 2) { b.fillStyle = "#f1f1ec"; b.fillRect(x, y + S - 2, S, 2); }
@@ -408,7 +477,7 @@ export class CityEngine {
     return mesh;
   }
 
-  private group(id: BuildingId | null, focus: [number, number, number]) {
+  private group(id: CityPick | null, focus: [number, number, number]) {
     const g = new THREE.Group();
     g.userData.focus = new THREE.Vector3(...focus);
     if (id) { g.userData.id = id; this.pickables.push(g); }
@@ -554,8 +623,8 @@ export class CityEngine {
       tree.add(box);
     }
 
-    // Жижиг кафе — өдрийн асуулт
-    const CX = 13.8, CZ = 7.6;
+    // Жижиг кафе — өдрийн асуулт (хотын хойд буланд)
+    const CX = -21.5, CZ = -20;
     const cafe = this.group("cafe", [CX, 2, CZ]);
     this.block({ x: CX, z: CZ, w: 5, d: 4, h: 3, style: "tan", parent: cafe, roofBoxes: 1, floor: 1.5 });
     const awning = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.1), flat(PAL.red));
@@ -575,8 +644,9 @@ export class CityEngine {
 
   private buildBlocks() {
     // Панел орон сууцнууд — миний ширээ
+    // Эхнийх нь "Ширээ" табын камерын цэг
     const blocks: [number, number, number, number, number][] = [
-      [-15.2, -3, 3.6, 11, 7.2], [-15.2, 10, 3.6, 7.5, 5.4], [-3.5, -12.4, 12, 3.6, 8],
+      [-1, -22.3, 11, 3.6, 7.2], [-15.2, 10, 3.6, 7.5, 5.4], [-3.5, -12.4, 12, 3.6, 8],
       [10.2, -12.4, 9, 3.6, 6.2], [15.6, -2.6, 3.6, 8, 6.6],
     ];
     for (const [x, z, w, d, h] of blocks) {
@@ -609,22 +679,305 @@ export class CityEngine {
     for (const mesh of [trunk, low, high, tip]) { mesh.castShadow = true; this.scene.add(mesh); }
   }
 
+  // ---------- компаниуд (самбар, хүлэмж, сургууль) ----------
+
+  /** Компанийн пиксел лого. Локал +z тал руу харна. PNG ачаалагдмагц зурна.
+   *  bare: цагаан самбаргүй, логоны пикселүүд л ханан дээр (Central Park Tower) */
+  private signBoard(id: CompanyId, parent: THREE.Object3D, bare = false) {
+    const company = companyById[id];
+    const [w, h] = company.size;
+    const pad = bare ? 1 : SIGN_PAD;
+    const cv = makeCanvas(w + pad * 2, h + pad * 2);
+    const tex = pixelTexture(cv.c);
+    const paint = (img?: HTMLImageElement) => {
+      const { ctx, c } = cv;
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (!bare) {
+        ctx.fillStyle = "#f4f7fb";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#d9dee6";
+        ctx.fillRect(0, c.height - 1, c.width, 1);
+      }
+      if (img && bare) {
+        // Пиксел-арт хүрээ: логоны дүрсийг 4 тийш 1px шилжүүлж цайвар өнгөөр будна
+        const sil = makeCanvas(w, h);
+        sil.ctx.drawImage(img, 0, 0, w, h);
+        sil.ctx.globalCompositeOperation = "source-in";
+        sil.ctx.fillStyle = LOGO_HALO;
+        sil.ctx.fillRect(0, 0, w, h);
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil.c, pad + dx, pad + dy);
+      }
+      if (img) ctx.drawImage(img, pad, pad, w, h);
+      tex.needsUpdate = true;
+    };
+    paint();
+    const img = new Image();
+    img.onload = () => { if (!this.disposed) { paint(img); this.dirty = true; } };
+    img.src = company.sign;
+    const W = cv.c.width * LOGO_TEXEL;
+    const H = cv.c.height * LOGO_TEXEL;
+    if (bare) {
+      // Логоны ард нурууны цонхнуудыг нуух хоосон хана (нурууны өнгө, ижил гэрэлтүүлэг — самбар биш)
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.1, H + SIGN_GAP + 0.02), this.spineWall);
+      wall.position.z = 0.015;
+      wall.receiveShadow = true;
+      // Ханан дээр будсан мэт: тунгалаг хэсэг огт зурагдахгүй (alphaTest), өдөр шөнөгүй тод
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, toneMapped: false }));
+      face.position.z = 0.03;
+      parent.add(wall, face);
+      return { W, H };
+    }
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, H + 0.2, 0.12), this.signFrame);
+    frame.position.z = 0.06;
+    // Гэрэлт самбар: өдөр, шөнөгүй өөрөө гэрэлтэнэ
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    face.position.z = 0.125;
+    const snow = new THREE.Mesh(new THREE.BoxGeometry(W + 0.26, 0.09, 0.22), this.snowMat);
+    snow.position.set(0, H / 2 + 0.145, 0.08);
+    parent.add(frame, face, snow);
+    return { W, H };
+  }
+
+  private buildCompanies() {
+    // Central Park Tower-ийн цагаан нурууны +x хана: самбарууд дээрээс доош
+    const SX = 3 - 0.6, SZ = -2 - 0.3;
+    const wallX = SX + 2.1 + 1.3;
+    const wallZ = SZ + 2.5 - 1.9;
+    let top = 3.2 + 20.6 - 1.1;
+    for (const id of towerSigns) {
+      const [, h] = companyById[id].size;
+      const H = (h + 2) * LOGO_TEXEL;
+      const y = top - H / 2;
+      const g = this.group(id, [wallX, y, wallZ]);
+      const board = new THREE.Group();
+      board.position.set(wallX, y, wallZ);
+      board.rotation.y = Math.PI / 2;
+      this.signBoard(id, board, true);
+      // Дарах талбай: самбар хоорондын зайг оролцуулан нурууны бүх өргөн (ойртоход ≥44px)
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(3.8, H + SIGN_GAP, 0.6), new THREE.MeshBasicMaterial());
+      hit.position.z = 0.3;
+      hit.visible = false;
+      board.add(hit);
+      g.add(board);
+      top -= H + SIGN_GAP;
+    }
+    this.buildGreenhouse();
+    this.buildSchool();
+  }
+
+  private buildGreenhouse() {
+    const X = -15.2, Z = -3, W = 4.4, D = 3, BASE = 0.3, WALL = 2, RIDGE = 0.9;
+    const g = this.group("verticalharvest", [X, 1.8, Z]);
+    const flat = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(W, BASE, D), flat(0xd5d2c8));
+    base.position.set(X, BASE / 2, Z);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    // Шил: тунгалаг цэнхэр-ногоон, цагаан пиксел хүрээтэй
+    const pane = makeCanvas(16, 16);
+    pane.ctx.fillStyle = "rgba(63,144,157,0.32)";
+    pane.ctx.fillRect(0, 0, 16, 16);
+    pane.ctx.fillStyle = "#f4f7fb";
+    pane.ctx.fillRect(0, 0, 16, 1); pane.ctx.fillRect(0, 15, 16, 1); pane.ctx.fillRect(0, 0, 1, 16); pane.ctx.fillRect(8, 0, 1, 16);
+    const glassTex = pixelTexture(pane.c);
+    glassTex.wrapS = glassTex.wrapT = THREE.RepeatWrapping;
+    glassTex.repeat.set(2, 1);
+    const glass = new THREE.MeshLambertMaterial({ map: glassTex, transparent: true, depthWrite: false });
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, WALL, D - 0.1), glass);
+    walls.position.set(X, BASE + WALL / 2, Z);
+    // Гонзгой дээвэр: хоёр налуу шил, нурууны дагуу цас
+    const half = W / 2 - 0.05;
+    const slope = Math.atan2(RIDGE, half);
+    const len = Math.hypot(RIDGE, half);
+    const eave = BASE + WALL;
+    for (const side of [-1, 1]) {
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, D), glass);
+      roof.rotation.z = -side * slope;
+      roof.position.set(X + (side * half) / 2, eave + RIDGE / 2, Z);
+      const snow = new THREE.Mesh(new THREE.BoxGeometry(len * 0.5, 0.1, D + 0.12), this.snowMat);
+      snow.rotation.z = -side * slope;
+      snow.position.set(X + (side * half) / 4 + side * Math.sin(slope) * 0.06, eave + RIDGE * 0.75 + Math.cos(slope) * 0.06, Z);
+      snow.castShadow = true;
+      g.add(roof, snow);
+    }
+    const gable = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, RIDGE)]);
+    for (const dz of [-1, 1]) {
+      const tri = new THREE.Mesh(new THREE.ShapeGeometry(gable), glass);
+      tri.position.set(X, eave, Z + (dz * D) / 2);
+      if (dz < 0) tri.rotation.y = Math.PI;
+      g.add(tri);
+    }
+    // Дотор: босоо фермийн тавиурууд, тавиур бүрт ногоо, доор нь ургуулах гэрэл (шөнө асна)
+    const shelves: THREE.Matrix4[] = [];
+    const plants: THREE.Vector3[] = [];
+    const { m, q, s } = this.tmp;
+    q.identity();
+    for (const rz of [-0.65, 0.65]) {
+      for (const sy of [0.75, 1.3, 1.85]) {
+        shelves.push(new THREE.Matrix4().compose(new THREE.Vector3(X, sy, Z + rz), q, s.set(3.6, 0.05, 0.62)));
+        for (let k = 0; k < 6; k++) plants.push(new THREE.Vector3(X - 1.5 + k * 0.6, sy + 0.14, Z + rz));
+      }
+    }
+    const shelf = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), flat(0xece8dc), shelves.length);
+    shelves.forEach((mat, i) => shelf.setMatrixAt(i, mat));
+    this.growLight = new THREE.MeshBasicMaterial({ color: 0x9aa3ae, toneMapped: false });
+    const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.growLight, shelves.length);
+    shelves.forEach((mat, i) => lights.setMatrixAt(i, m.copy(mat).multiply(new THREE.Matrix4().makeTranslation(0, -1, 0)).scale(new THREE.Vector3(0.9, 0.6, 0.3))));
+    const greens = ["#3a9a5c", "#2f7d4a", "#4fb06a"].map((c) => new THREE.Color(c));
+    const plant = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.24, 0.4), new THREE.MeshLambertMaterial({ color: 0xffffff }), plants.length);
+    plants.forEach((p, i) => { plant.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)); plant.setColorAt(i, greens[i % greens.length]); });
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.06), flat(0x2a3442));
+    door.position.set(X + 1.3, BASE + 0.55, Z + D / 2 + 0.02);
+    g.add(base, walls, shelf, lights, plant, door);
+    // Самбар урд хаалтын (gable) дээр
+    const board = new THREE.Group();
+    board.position.set(X - 0.2, eave + 0.55, Z + D / 2 + 0.04);
+    this.signBoard("verticalharvest", board);
+    g.add(board);
+  }
+
+  private buildSchool() {
+    const X = 13.8, Z = 7.6, W = 5.6, D = 3.4, H = 2.8;
+    const g = this.group("eschool", [X, 2, Z + 1]);
+    const flat = (color: number) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+    this.block({ x: X, z: Z, w: W, d: D, h: H, style: "brick", parent: g, roofBoxes: 0, floor: 1.4 });
+    // Хаалганы саравч, цонхтой хонхны цамхаг (оройд нь цас)
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1, 1.1, 0.08), flat(0x2a3442));
+    door.position.set(X, 0.55, Z + D / 2 + 0.04);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.7), flat(0xece8dc));
+    canopy.position.set(X, 1.3, Z + D / 2 + 0.35);
+    const canopySnow = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.8), this.snowMat);
+    canopySnow.position.set(X, 1.41, Z + D / 2 + 0.35);
+    const belfry = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 1), flat(0xece8dc));
+    belfry.position.set(X + 1.7, H + 0.35 + 0.45, Z - 0.6);
+    const bell = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.06), new THREE.MeshBasicMaterial({ color: PAL.gold }));
+    bell.position.set(X + 1.7, H + 0.35 + 0.5, Z - 0.08);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.9, 0.7, 4), this.snowMat);
+    cap.rotation.y = Math.PI / 4;
+    cap.position.set(X + 1.7, H + 0.35 + 0.9 + 0.35, Z - 0.6);
+    for (const mesh of [canopy, canopySnow, belfry, cap]) { mesh.castShadow = true; g.add(mesh); }
+    g.add(door, bell);
+    // Дээвэр дээрх самбар (хөлтэй)
+    const board = new THREE.Group();
+    const { H: signH } = this.signBoard("eschool", board);
+    board.position.set(X - 0.9, H + 0.35 + 0.25 + signH / 2, Z + D / 2 - 0.45);
+    for (const dx of [-1.2, 1.2]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.1), this.signFrame);
+      leg.position.set(dx, -signH / 2 - 0.15, 0.06);
+      board.add(leg);
+    }
+    g.add(board);
+    // Хашаа: цэвэрлэсэн талбай, голд нь цасан хүн — хүүхдүүд тойрч алхана (WALKS)
+    const yard = new THREE.Mesh(new THREE.BoxGeometry(5.2, PAVE_Y, 2.6), new THREE.MeshLambertMaterial({ color: 0xdfe4ea }));
+    yard.position.set(X, PAVE_Y / 2, Z + D / 2 + 1.5);
+    yard.receiveShadow = true;
+    this.scene.add(yard);
+    const SM = new THREE.Vector3(X, PAVE_Y, Z + D / 2 + 1.35);
+    const ball = (r: number, y: number) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), this.snowMat);
+      b.position.set(SM.x, SM.y + y, SM.z);
+      b.castShadow = true;
+      return b;
+    };
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 4), flat(PAL.gold));
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(SM.x, SM.y + 0.98, SM.z + 0.22);
+    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.24), flat(PAL.ink));
+    hat.position.set(SM.x, SM.y + 1.25, SM.z);
+    this.scene.add(ball(0.36, 0.3), ball(0.27, 0.72), ball(0.19, 1.0), nose, hat);
+  }
+
+  // ---------- амьд хот: явган хүн, машин ----------
+
+  private buildPeople() {
+    const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+    // Хөл, гар мөрнөөс/ташаанаас савлана: 2 кадр (A: зүүн хөл урагш, B: баруун хөл урагш)
+    const limb = (w: number, len: number, pivotY: number, z: number, swing: number) =>
+      box(w, len, w).translate(0, -len / 2, 0).rotateZ(swing).translate(0, pivotY, z);
+    const legs = (k: number) => mergeGeometries([limb(0.11, 0.27, 0.28, -0.08, 0.42 * k), limb(0.11, 0.27, 0.28, 0.08, -0.42 * k)]);
+    const arms = (k: number) => mergeGeometries([limb(0.08, 0.28, 0.64, -0.2, -0.5 * k), limb(0.08, 0.28, 0.64, 0.2, 0.5 * k)]);
+    const body = box(0.26, 0.42, 0.32).translate(0, 0.47, 0);
+    const head = box(0.2, 0.2, 0.2).translate(0, 0.79, 0);
+    // Малгай + ороолт нэг өнгөтэй (нэг instanced mesh)
+    const knit = mergeGeometries([
+      box(0.22, 0.09, 0.22).translate(0, 0.93, 0), box(0.08, 0.07, 0.08).translate(0, 1.0, 0),
+      box(0.28, 0.07, 0.34).translate(0, 0.68, 0),
+    ]);
+    for (const walk of WALKS) {
+      for (let j = 0; j < walk.count; j++) this.walkers.push({ walk, offset: (j * walk.path.length) / walk.count });
+    }
+    const n = this.walkers.length;
+    const white = () => new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const trousers = new THREE.MeshLambertMaterial({ color: 0x2b3442 });
+    const coat = white();
+    const mk = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, n);
+      mesh.frustumCulled = false; // байрлал нь кадр бүр өөрчлөгдөнө
+      this.scene.add(mesh);
+      return mesh;
+    };
+    this.people = {
+      body: mk(body, coat), head: mk(head, white()), hat: mk(knit, white()),
+      legs: [mk(legs(1), trousers), mk(legs(-1), trousers)],
+      arms: [mk(arms(1), coat), mk(arms(-1), coat)],
+    };
+    this.people.body.castShadow = true;
+    const r = rng(8);
+    const pick = (list: THREE.Color[]) => list[Math.floor(r() * list.length)];
+    for (let i = 0; i < n; i++) {
+      const c = pick(COATS);
+      for (const mesh of [this.people.body, ...this.people.arms]) mesh.setColorAt(i, c);
+      this.people.head.setColorAt(i, pick(SKIN));
+      this.people.hat.setColorAt(i, pick(KNIT));
+    }
+  }
+
   private buildCars() {
-    const cars = CARS;
-    const colors = ["#2f4a6b", "#e6e2d6", "#3c6e71", "#d9a441", "#5a6678", "#8e4636"].map((c) => new THREE.Color(c));
-    const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.5, 0.75), new THREE.MeshLambertMaterial({ color: 0xffffff }), cars.length);
-    const cabin = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.4, 0.7), new THREE.MeshLambertMaterial({ color: 0x2a3442 }), cars.length);
-    const roof = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.12, 0.74), this.snowMat, cars.length);
-    const m = new THREE.Matrix4();
-    cars.forEach(([x, z, vertical], i) => {
-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), vertical ? Math.PI / 2 : 0);
-      const one = new THREE.Vector3(1, 1, 1);
-      body.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0.33, z), q, one));
-      body.setColorAt(i, colors[i % colors.length]);
-      cabin.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0.78, z), q, one));
-      roof.setMatrixAt(i, m.compose(new THREE.Vector3(x, 1.04, z), q, one));
+    for (const loop of CAR_LOOPS) {
+      for (let j = 0; j < loop.count; j++) this.carSlots.push({ loop, offset: (j * loop.path.length) / loop.count });
+    }
+    const n = this.carSlots.length;
+    const mk = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, n);
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      return mesh;
+    };
+    this.cars = {
+      body: mk(new THREE.BoxGeometry(1.4, 0.5, 0.75).translate(0, 0.33, 0), new THREE.MeshLambertMaterial({ color: 0xffffff })),
+      cabin: mk(new THREE.BoxGeometry(0.8, 0.4, 0.7).translate(-0.05, 0.78, 0), new THREE.MeshLambertMaterial({ color: 0x2a3442 })),
+      roof: mk(new THREE.BoxGeometry(0.84, 0.12, 0.74).translate(-0.05, 1.04, 0), this.snowMat),
+    };
+    for (let i = 0; i < n; i++) this.cars.body.setColorAt(i, CAR_COLORS[i % CAR_COLORS.length]);
+  }
+
+  /** t секундын үеийн байрлал: давталт бүр дээр тогтмол хурд, тэнцүү зай */
+  private updateLife(t: number) {
+    const { m, q, v, s, pose } = this.tmp;
+    const p = this.people;
+    this.walkers.forEach((w, i) => {
+      const dist = w.offset + w.walk.speed * t;
+      poseAt(w.walk.path, dist, pose);
+      const frame = Math.floor(dist / w.walk.stride) & 1;
+      m.compose(v.set(pose.x, PAVE_Y, pose.z), q.setFromAxisAngle(UP, pose.yaw), s.setScalar(w.walk.scale));
+      p.body.setMatrixAt(i, m);
+      p.head.setMatrixAt(i, m);
+      p.hat.setMatrixAt(i, m);
+      p.legs[frame].setMatrixAt(i, m);
+      p.arms[frame].setMatrixAt(i, m);
+      p.legs[1 - frame].setMatrixAt(i, HIDDEN);
+      p.arms[1 - frame].setMatrixAt(i, HIDDEN);
     });
-    for (const mesh of [body, cabin, roof]) { mesh.castShadow = true; this.scene.add(mesh); }
+    for (const mesh of [p.body, p.head, p.hat, ...p.legs, ...p.arms]) mesh.instanceMatrix.needsUpdate = true;
+    this.carSlots.forEach((c, i) => {
+      poseAt(c.loop.path, c.offset + c.loop.speed * t, pose);
+      m.compose(v.set(pose.x, 0, pose.z), q.setFromAxisAngle(UP, pose.yaw), s.set(1, 1, 1));
+      this.cars.body.setMatrixAt(i, m);
+      this.cars.cabin.setMatrixAt(i, m);
+      this.cars.roof.setMatrixAt(i, m);
+    });
+    for (const mesh of [this.cars.body, this.cars.cabin, this.cars.roof]) mesh.instanceMatrix.needsUpdate = true;
   }
 
   private buildRoofBoxes() {
@@ -685,7 +1038,10 @@ export class CityEngine {
     ctx.fillRect(0, 0, 96, 54);
     ctx.fillStyle = "rgba(0,0,0,.16)";
     for (let y = 1; y < 54; y += 2) ctx.fillRect(0, y, 96, 1);
-    const left = Math.max(0, Math.ceil((this.opts.newYear - Date.now()) / 1000));
+    // Шоу эхлэх хүртэл: дээд талын чиптэй ижил тоолол (DEV цагийг дагана); дараа нь шинэ он хүртэл
+    const now = nowMs();
+    const show = now < this.opts.showStart;
+    const left = Math.max(0, Math.ceil(((show ? this.opts.showStart : this.opts.newYear) - now) / 1000));
     // 4 секунд тутам шоуны нэр ↔ тоолол
     if (left > 0 && Math.floor(Date.now() / 4000) % 2 === 0) {
       drawPixelText(ctx, "MCSTECHNIGHT", (96 - pixelTextWidth("MCSTECHNIGHT", 2)) / 2, 10, 2, "#fff1d6");
@@ -693,7 +1049,8 @@ export class CityEngine {
       this.led.tex.needsUpdate = true;
       return;
     }
-    drawPixelText(ctx, "HAPPY 2027", (96 - pixelTextWidth("HAPPY 2027", 2)) / 2, 8, 2, "#fff1d6");
+    const head = show ? "SHOW IN" : "HAPPY 2027";
+    drawPixelText(ctx, head, (96 - pixelTextWidth(head, 2)) / 2, 8, 2, "#fff1d6");
     const pad = (v: number) => String(v).padStart(2, "0");
     const text = left === 0 ? "2027!" : `${pad(Math.floor(left / 86400))}:${pad(Math.floor(left / 3600) % 24)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}`;
     drawPixelText(ctx, text, (96 - pixelTextWidth(text, 2)) / 2, 32, 2, "#e8b54a");
@@ -748,7 +1105,7 @@ export class CityEngine {
     const hit = ray.intersectObjects(this.pickables, true)[0];
     let obj: THREE.Object3D | null = hit?.object ?? null;
     while (obj && !obj.userData.id) obj = obj.parent;
-    const id = (obj?.userData.id as BuildingId | undefined) ?? null;
+    const id = (obj?.userData.id as CityPick | undefined) ?? null;
     this.focus(id, obj ?? undefined);
     this.opts.onSelect(id);
   }
@@ -820,6 +1177,8 @@ export class CityEngine {
         if (this.bulbs.instanceColor) this.bulbs.instanceColor.needsUpdate = true;
       }
       this.updateFireworks(t);
+      this.updateLife(t);
+      this.fun.update(t);
       this.dirty = true;
     }
 
@@ -836,12 +1195,13 @@ export class CityEngine {
     this.hemi.intensity = 2.1 - 1.55 * n;
     this.sun.intensity = 2.4 - 2.05 * n;
     this.sun.color.setRGB(1, 0.945 - 0.2 * n, 0.86 + 0.14 * n);
-    const glow = this.allLit ? 1.15 : 0.95;
+    const glow = this.allLit ? 1.15 : 0.85;
     for (const w of this.windows) w.mat.emissiveIntensity = glow * n;
     this.tipLight.color.setRGB(0.35 + 0.65 * n, 0.12 + 0.08 * n, 0.14 + 0.1 * n);
     this.spot.opacity = 0.16 * n;
     this.pool.opacity = 0.22 * n;
     this.lampBulbs.color.setRGB(0.6 + 0.4 * n, 0.64 + 0.25 * n, 0.68 - 0.1 * n);
+    this.growLight.color.setRGB(0.6 + 0.4 * n, 0.64 + 0.25 * n, 0.68 - 0.1 * n);
   }
 
   private updateFireworks(t: number) {

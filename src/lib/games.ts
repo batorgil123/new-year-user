@@ -1,7 +1,8 @@
 // Games API client. The server decides the game day; the browser only displays it.
+import type { Pop, Tally } from "@/components/games/whack/rules";
 import { ApiError, API_URL } from "@/lib/api";
 
-export type GameType = "trivia" | "dominoes" | "connections" | "wordguess" | "unblock" | "boat";
+export type GameType = "trivia" | "snowrun" | "connections" | "whack" | "unblock" | "boat";
 export type CalendarStatus = "played" | "missed" | "today" | "locked";
 export type MyStanding = {
   rank: number | null;
@@ -20,7 +21,10 @@ export type GameDay = {
   game: GameType | null;
   startsAt: string;
   closesAt: string;
-  calendar: { day: string; game: GameType; status: CalendarStatus }[];
+  /** Today's playing hours: 12:00 until midnight (24 Dec until 15:00); null without a game */
+  hours: { opensAt: string; closesAt: string; open: boolean } | null;
+  /** points: what a played day scored (from the server) */
+  calendar: { day: string; game: GameType; status: CalendarStatus; points?: number }[];
   loginPoints: boolean;
   /** Today's attempt: started means the player can resume */
   todayAttempt: "none" | "started" | "finished" | "expired";
@@ -140,30 +144,23 @@ export type TriviaState = {
   serverNow: string;
 };
 // ---- Mini games (§8) ----
-export type DominoRule =
-  | { kind: "sum"; n: number }
-  | { kind: "equal" }
-  | { kind: "different" }
-  | { kind: "more"; n: number }
-  | { kind: "less"; n: number };
-export type DominoPuzzle = {
-  rows: number;
-  cols: number;
-  /** [row, col] */
-  cells: [number, number][];
-  regions: { cells: number[]; rule: DominoRule }[];
-  dominoes: [number, number][];
-};
-/** dominoes[domino][0] sits on cell a, [1] on cell b */
-export type DominoPlacement = { domino: number; a: number; b: number };
+/** Цасан гүйлт: the day's course (obstacle start, mm) from the server's seed */
+export type SnowRunObstacle = { x: number; kind: "gift" | "snowman" | "tree" | "ice" | "droneHigh" | "droneLow" };
+export type SnowRunData = { course: SnowRunObstacle[]; finishMm: number; dayMm: number };
+/** One run as the server counted it (m from its replay of the inputs) */
+export type SnowRunRun = { m: number; frames: number; crashed: boolean; rejected?: "mismatch" | "too-fast" | "abandoned" };
+export type SnowRunProgress = { runs: SnowRunRun[]; best: number; score: number; left: number };
 export type ConnectionsGroup = { title: string; words: string[]; level: number };
 export type ConnectionsData = { words: string[] };
 /** found: groups solved so far; missed: the rest, only once the game is over */
 export type ConnectionsProgress = { found: ConnectionsGroup[]; missed: ConnectionsGroup[]; mistakes: number; maxMistakes: number };
-export type WordGuessData = { length: number };
-export type LetterMark = "correct" | "present" | "absent";
+
 /** word: only once the game is over */
-export type WordGuessProgress = { guesses: string[]; marks: LetterMark[][]; maxGuesses: number; word?: string };
+/** Цасан хүн цохих: the day's pop-ups from the server's seed (rules.ts plays them) */
+export type WhackData = { pops: Pop[]; roundMs: number; max: number };
+/** The round as the server counted it from the recorded taps */
+export type WhackRound = Tally & { rejected?: "mismatch" | "too-fast" | "abandoned" };
+export type WhackProgress = { begun: boolean; round: WhackRound | null; score: number; max: number };
 /** row, col: top-left cell. h slides left/right, v slides up/down. Vehicle 0 is the red car. */
 export type UnblockVehicle = { row: number; col: number; len: 2 | 3; dir: "h" | "v" };
 export type UnblockPuzzle = { size: number; exitRow: number; vehicles: UnblockVehicle[]; shortest: number };
@@ -184,8 +181,9 @@ export type BoatMove =
   | { gate: "q"; i: number }
   | { gate: "a"; i: number; lane: number; offset: number }
   | { gate: "skip"; i: number };
-/** connections: correct / wrong; word guess: solved / miss; boat: revealed / skipped / early */
-export type MoveOutcome = "correct" | "wrong" | "solved" | "miss" | "repeat" | "invalid" | "revealed" | "skipped" | "early";
+/** connections: correct / wrong; word guess: solved / miss; boat: revealed / skipped / early; snow run: ok / mismatch / too-fast / abandoned */
+export type MoveOutcome = "correct" | "wrong" | "solved" | "miss" | "repeat" | "invalid" | "revealed" | "skipped" | "early"
+  | "ok" | "mismatch" | "too-fast" | "abandoned";
 export type MiniState = {
   phase: "off" | "intro" | "playing" | "done";
   day: string;
@@ -194,15 +192,15 @@ export type MiniState = {
   sample?: boolean;
   /** intro: false until the day's content is loaded */
   ready?: boolean;
-  /** The day's game decides which: DominoPuzzle, UnblockPuzzle, ConnectionsData or WordGuessData */
-  data?: DominoPuzzle | UnblockPuzzle | ConnectionsData | WordGuessData | BoatData;
-  progress?: ConnectionsProgress | WordGuessProgress | BoatProgress;
+  /** The day's game decides which */
+  data?: SnowRunData | UnblockPuzzle | ConnectionsData | WhackData | BoatData;
+  progress?: ConnectionsProgress | WhackProgress | BoatProgress | SnowRunProgress;
   startedAt?: string;
   devSolution?: {
-    placements?: DominoPlacement[]; path?: UnblockMove[]; groups?: ConnectionsGroup[]; word?: string; lanes?: number[];
+    path?: UnblockMove[]; groups?: ConnectionsGroup[]; word?: string; lanes?: number[];
   };
-  /** One-shot games: what was sent (dominoes: placements, unblock: moves) */
-  submission?: DominoPlacement[] | UnblockMove[];
+  /** One-shot games: what was sent (unblock: moves) */
+  submission?: UnblockMove[];
   results?: { score: number; bonus: number; solved: boolean; durationMs: number | null; rankBefore: number | null; rankAfter: number | null; expired: boolean };
   /** Only after a submit */
   check?: { ok: boolean; reason?: string; failing?: number[] } | null;

@@ -79,8 +79,8 @@ test.describe("backstage", () => {
     await expect(page.getByLabel("Имэйл", { exact: true })).toBeVisible();
   });
 
-  test("counts to the party, 24 Dec 17:00, then says it has started", async ({ page }) => {
-    await openBackstage(page, "2026-12-24T16:59:56+08:00");
+  test("counts to the party, 24 Dec 18:00, then says it has started", async ({ page }) => {
+    await openBackstage(page, "2026-12-24T17:59:56+08:00");
     const chip = page.locator("header [role='timer']");
     await expect(chip).toHaveAttribute("aria-label", "Шоу эхлэхэд");
     await expect(page.getByText("Шоу эхлэхэд", { exact: true })).toBeVisible();
@@ -123,14 +123,14 @@ test.describe("games section", () => {
     await expect(page.getByRole("button", { name: "Онооны самбар" })).toHaveCount(0);
 
     await openGames(page);
-    await expect(page.getByRole("tab")).toHaveText(["Өнөөдрийн тоглоом", "Онооны самбар"]);
-    await expect(page.locator("section[aria-label='Өдрийн тоглоом'] ol")).toBeVisible(); // the 11-day strip
+    await expect(page.getByRole("tab")).toHaveText(["Өнөөдрийн challenge", "Онооны самбар"]);
+    await expect(page.locator("section[aria-label='Өдрийн challenge'] ol")).toBeVisible(); // the 11-day strip
     await page.getByRole("tab", { name: "Онооны самбар" }).click();
     await expect(page.locator("#board-title")).toHaveText("Онооны самбар");
     // Arrow keys move between the tabs
     await page.getByRole("tab", { name: "Онооны самбар" }).press("ArrowLeft");
-    await expect(page.getByRole("tab", { name: "Өнөөдрийн тоглоом" })).toBeFocused();
-    await expect(page.getByRole("tab", { name: "Өнөөдрийн тоглоом" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Өнөөдрийн challenge" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Өнөөдрийн challenge" })).toHaveAttribute("aria-selected", "true");
   });
 });
 

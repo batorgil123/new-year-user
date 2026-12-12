@@ -17,9 +17,9 @@ const SHORT = "(max-height: 520px)";
  * The race (GAMES_SPEC §8.4). The engine rows and draws; this sends each gate to the
  * server, one at a time, and shows the question card, the points and the buttons.
  */
-export default function BoatRace({ state, avatar, name, sound, onMove, onDone }: {
+export default function BoatRace({ state, name, sound, onMove, onDone }: {
   state: MiniState;
-  avatar: number;
+  /** Shown under the boat; the rower is always Өвлийн өвгөн */
   name: string;
   sound: boolean;
   /** Sends one gate; null when the request failed */
@@ -93,7 +93,6 @@ export default function BoatRace({ state, avatar, name, sound, onMove, onDone }:
       },
       onDone: () => latest.current.onDone(),
     });
-    engine.avatar = avatar;
     engine.name = name;
     first.questions.forEach((q, i) => engine.setQuestion(i, q));
     engineRef.current = engine;

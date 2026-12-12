@@ -1,33 +1,50 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import PixelIcon from "@/components/city/PixelIcon";
 import { checkin, devChangeEvent, formatNumber, type GameDay } from "@/lib/games";
-import { dateLabel, gameNames, mn } from "@/locales/mn";
+import { gameNames, mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
+import RoadMap from "./RoadMap";
 import styles from "./games.module.css";
 
 const t = mn.games;
 
-/** Ticks the server's "before start" countdown locally between refreshes. */
-function useLeft(gameDay: GameDay | null, fetchedAt: number) {
+/** What the card counts down to: the first game day, or 12:00 when today's game opens. */
+function countdownTarget(gameDay: GameDay | null) {
+  if (!gameDay) return null;
+  if (gameDay.state === "before") return gameDay.startsAt;
+  const opens = gameDay.hours && !gameDay.hours.open && gameDay.now < gameDay.hours.opensAt;
+  return opens ? gameDay.hours!.opensAt : null;
+}
+
+/**
+ * Ticks the server's countdown locally between refreshes (server time, so a wrong phone
+ * clock doesn't matter) and asks for a refresh when it reaches zero.
+ */
+function useLeft(gameDay: GameDay | null, fetchedAt: number, onZero: () => void) {
   const [left, setLeft] = useState(0);
+  const target = countdownTarget(gameDay);
   useEffect(() => {
-    if (!gameDay || gameDay.state !== "before") return;
-    const update = () => setLeft(Math.max(0, Date.parse(gameDay.startsAt) - Date.parse(gameDay.now) - (Date.now() - fetchedAt)));
+    if (!gameDay || !target) return;
+    let fired = false;
+    const update = () => {
+      const ms = Math.max(0, Date.parse(target) - Date.parse(gameDay.now) - (Date.now() - fetchedAt));
+      setLeft(ms);
+      if (ms === 0 && !fired) { fired = true; onZero(); }
+    };
     const first = window.setTimeout(update, 0);
     const timer = window.setInterval(update, 1000);
     return () => { window.clearTimeout(first); window.clearInterval(timer); };
-  }, [gameDay, fetchedAt]);
+  }, [gameDay, target, fetchedAt, onZero]);
   return left;
 }
 
 /** Mini games are added one per build step; until then their day shows "being prepared". */
-const PLAYABLE = new Set(["trivia", "dominoes", "connections", "wordguess", "unblock", "boat"]);
+const PLAYABLE = new Set(["trivia", "snowrun", "connections", "whack", "unblock", "boat"]);
 
 /**
- * Today's game, the 11-day strip and my points. Opening it is also the daily check-in
- * (login points), so the home sheet shows a compact copy: "home" drops the strip.
+ * Today's game, the 11-day road and my points. Opening it is also the daily check-in
+ * (login points), so the home sheet shows a compact copy: "home" drops the road.
  */
 export default function GameDayCard({ token, onPlay, onOpenAdmin, variant = "full" }: {
   token: string; onPlay: (game: string) => void; variant?: "full" | "home";
@@ -56,7 +73,7 @@ export default function GameDayCard({ token, onPlay, onOpenAdmin, variant = "ful
     };
   }, [load]);
 
-  const left = useLeft(gameDay, fetchedAt);
+  const left = useLeft(gameDay, fetchedAt, load);
 
   if (failed && !gameDay) return <div className={styles.card}>
     <p role="alert">{t.error}</p>
@@ -67,6 +84,10 @@ export default function GameDayCard({ token, onPlay, onOpenAdmin, variant = "ful
   const today = gameDay.calendar.find((d) => d.day === gameDay.day);
   const minutes = Math.floor(left / 60_000);
   const soon = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60];
+  const seconds = Math.ceil(left / 1000);
+  const wait = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  // Before 12:00: today's game is shown but can't be started yet (a game in progress can)
+  const waiting = gameDay.state === "active" && !!countdownTarget(gameDay) && gameDay.todayAttempt !== "started";
 
   return <section className={styles.card} aria-label={t.kicker}>
     {gameDay.state === "before" && <>
@@ -84,6 +105,12 @@ export default function GameDayCard({ token, onPlay, onOpenAdmin, variant = "ful
         <h2 className={styles.title}>{t.playedTitle}</h2>
         <p className={styles.line}>{t.playedLine}</p>
         {PLAYABLE.has(gameDay.game) && <button className={portal.secondary} onClick={() => onPlay(gameDay.game!)}>{t.seeResult}</button>}
+      </> : waiting ? <>
+        <h2 className={styles.title}><span className={styles.lit}>{gameNames[gameDay.game]}</span></h2>
+        <p className={styles.opens}>{t.opensAt(new Date(gameDay.hours!.opensAt).toLocaleTimeString("en-GB", { timeZone: "Asia/Ulaanbaatar", hour: "2-digit", minute: "2-digit" }))}</p>
+        <div className={styles.soon} role="timer" aria-label={t.opensIn}>
+          {wait.map((v, i) => <div key={t.waitUnits[i]}><strong>{String(v).padStart(2, "0")}</strong><span>{t.waitUnits[i]}</span></div>)}
+        </div>
       </> : <>
         <h2 className={styles.title}><span className={styles.lit}>{gameNames[gameDay.game]}</span></h2>
         {PLAYABLE.has(gameDay.game)
@@ -103,14 +130,8 @@ export default function GameDayCard({ token, onPlay, onOpenAdmin, variant = "ful
       {gameDay.me.rank && !gameDay.me.organizer && <span>{t.myRank(gameDay.me.rank)}</span>}
     </p>}
 
-    {variant === "full" && <ol className={styles.strip} aria-label={t.stripLabel}>
-      {gameDay.calendar.map((d) => <li key={d.day} data-status={d.status}
-        aria-label={`${dateLabel(d.day)}, ${gameNames[d.game]}, ${t.status[d.status]}`}
-        aria-current={d.status === "today" ? "date" : undefined}>
-        <strong aria-hidden="true">{Number(d.day.slice(8))}</strong>
-        <i aria-hidden="true">{d.status === "locked" ? <PixelIcon name="lock" size={11} /> : d.status === "played" ? "✓" : d.status === "today" ? "●" : "–"}</i>
-      </li>)}
-    </ol>}
+    {variant === "full" && gameDay.state !== "before" && <RoadMap gameDay={gameDay} waiting={waiting}
+      onPlay={onPlay} playable={(g) => PLAYABLE.has(g)} />}
     {variant === "full" && gameDay.me.organizer && onOpenAdmin && <button className={portal.secondary} onClick={onOpenAdmin}>{mn.admin.open}</button>}
   </section>;
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { HTMLAttributes, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from "react";
 import type { UnblockMove, UnblockPuzzle, UnblockVehicle } from "@/lib/games";
 import { mn } from "@/locales/mn";
@@ -149,7 +148,7 @@ export function ParkingLot({ puzzle, pos, out, vehicleProps, boardRef, demo, sma
           style={{
             left: pct(h ? at : v.col), top: pct(h ? v.row : at),
             width: pct(h ? v.len : 1), height: pct(h ? 1 : v.len),
-            // No transform here: a drag moves the car directly (see Unblock), so a render never resets it
+            // No transform here: Unblock moves the car directly (drag and snap), so a render never resets it
           }}
           {...props}>
           <VehicleArt v={v} i={i} />
@@ -178,7 +177,7 @@ export function UnblockExample() {
 /** A drag in progress; kept in a ref, so a pointermove never re-renders React */
 type Drag = {
   v: number; el: HTMLElement; pointerId: number; h: boolean;
-  /** Pointer position along the car's axis when it was pressed */
+  /** Pointer position along the car's axis that matches offset 0 (the car's own cell) */
   start: number;
   /** Cell it started in, and how far (in cells) it may go either way */
   from: number; min: number; max: number;
@@ -189,23 +188,14 @@ type Drag = {
   moving: boolean;
 };
 
-/** The snap onto a cell when the finger lets go */
-const SNAP = "transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1)";
-const shiftOf = (h: boolean, px: number) => `translate3d(${h ? px : 0}px, ${h ? 0 : px}px, 0)`;
+/** A car's offset from its cell (px along its axis), and the snap easing it back to 0 */
+type Shift = { px: number; from: number; t0: number; raf: number };
 
-/** Eases a car from `px` (relative to its cell) onto the cell, then hands it back to CSS. */
-function settle(el: HTMLElement, h: boolean, px: number) {
-  delete el.dataset.drag;
-  if (!px) { el.style.transition = ""; el.style.transform = ""; return; }
-  el.style.transition = "none";
-  el.style.transform = shiftOf(h, px);
-  void el.offsetWidth; // start the ease from there
-  el.style.transition = SNAP;
-  el.style.transform = shiftOf(h, 0);
-  const done = () => { el.style.transition = ""; el.style.transform = ""; el.removeEventListener("transitionend", done); };
-  el.addEventListener("transitionend", done);
-  window.setTimeout(done, 200); // in case transitionend never comes (hidden tab)
-}
+/** The snap onto a cell after letting go (also keyboard moves and «Дахин эхлэх») */
+const SNAP_MS = 120;
+const easeOut = (p: number) => 1 - (1 - p) ** 3;
+const shiftOf = (h: boolean, px: number) => (px ? `translate3d(${h ? px : 0}px, ${h ? 0 : px}px, 0)` : "");
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Interactive game. Everything is local and instant: a car follows the finger 1:1 along
@@ -227,6 +217,10 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
   });
   const drag = useRef<Drag | null>(null);
   const frame = useRef(0);
+  /** Every car's offset from its cell; written to the DOM directly, never through React */
+  const shifts = useRef(new Map<number, Shift>());
+  /** The positions on screen at the last render, to ease a car that changed cell */
+  const shown = useRef<number[] | null>(null);
   const sent = useRef("");
   const boardRef = useRef<HTMLDivElement>(null);
   const devTimers = useRef<number[]>([]);
@@ -234,13 +228,61 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(moves)); } catch { /* storage closed */ }
   }, [moves, storageKey]);
-  useEffect(() => () => {
-    devTimers.current.forEach((id) => window.clearTimeout(id));
-    cancelAnimationFrame(frame.current);
+  useEffect(() => {
+    const all = shifts.current;
+    return () => {
+      devTimers.current.forEach((id) => window.clearTimeout(id));
+      cancelAnimationFrame(frame.current);
+      all.forEach((s) => cancelAnimationFrame(s.raf));
+    };
   }, []);
 
   const pos = replay(puzzle, moves);
   const solved = pos[0] === puzzle.size - 2;
+
+  const carEl = (i: number) => boardRef.current?.querySelector<HTMLElement>(`[data-v="${i}"]`) ?? null;
+  const offsetOf = (i: number) => shifts.current.get(i)?.px ?? 0;
+
+  /** Puts car i at `px` from its cell right now (stopping any snap) */
+  function hold(i: number, px: number) {
+    const s = shifts.current.get(i);
+    if (s) cancelAnimationFrame(s.raf);
+    shifts.current.set(i, { px, from: px, t0: 0, raf: 0 });
+    const el = carEl(i);
+    if (el) el.style.transform = shiftOf(puzzle.vehicles[i].dir === "h", px);
+  }
+
+  /** Eases car i from `px` onto its cell in SNAP_MS, frame by frame (instant with reduced motion) */
+  function snap(i: number, px: number) {
+    hold(i, px);
+    if (!px || reducedMotion()) { hold(i, 0); return; }
+    const s = shifts.current.get(i)!;
+    s.t0 = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - s.t0) / SNAP_MS));
+      s.px = s.from * (1 - easeOut(p));
+      const el = carEl(i);
+      if (el) el.style.transform = p < 1 ? shiftOf(puzzle.vehicles[i].dir === "h", s.px) : "";
+      if (p < 1) s.raf = requestAnimationFrame(step);
+      else { s.px = 0; s.raf = 0; }
+    };
+    s.raf = requestAnimationFrame(step);
+  }
+
+  // A car that changed cell (a drag let go, a key, «Дахин эхлэх») is moved by React's left/top;
+  // before the browser paints, its offset is changed by the same amount the other way, so it
+  // stays exactly where it was on screen, then eases onto its new cell.
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = pos;
+    const board = boardRef.current;
+    if (!was || !board) return;
+    const cell = board.getBoundingClientRect().width / puzzle.size;
+    pos.forEach((p, i) => {
+      if (was[i] === p || drag.current?.v === i) return;
+      snap(i, offsetOf(i) + (was[i] - p) * cell);
+    });
+  });
 
   useEffect(() => {
     if (!solved || busy) return;
@@ -274,12 +316,12 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
     const h = puzzle.vehicles[i].dir === "h";
     const [lo, hi] = span(puzzle, pos, i);
     el.setPointerCapture(e.pointerId);
-    // A snap still easing: start from where the car is now
-    el.style.transition = "none";
-    el.style.transform = "";
+    // Caught while still snapping: it stops right there, under the finger, and goes on from there
+    const px = offsetOf(i);
+    hold(i, px);
     drag.current = {
-      v: i, el, pointerId: e.pointerId, h, start: h ? e.clientX : e.clientY,
-      from: pos[i], min: lo - pos[i], max: hi - pos[i], cell: board.width / puzzle.size, px: 0, moving: false,
+      v: i, el, pointerId: e.pointerId, h, start: (h ? e.clientX : e.clientY) - px,
+      from: pos[i], min: lo - pos[i], max: hi - pos[i], cell: board.width / puzzle.size, px, moving: false,
     };
   }
 
@@ -289,33 +331,33 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
     // Only the car's own axis counts
     const delta = (d.h ? e.clientX : e.clientY) - d.start;
     // No dead zone: a tap does nothing here, so the car moves from the first pixel
-    if (!d.moving && !delta) return;
+    if (!d.moving && delta === d.px) return;
     if (!d.moving) { d.moving = true; d.el.dataset.drag = ""; }
     d.px = Math.max(d.min * d.cell, Math.min(d.max * d.cell, delta));
+    // At most one style write per frame, however many pointer events arrive
     if (!frame.current) {
       frame.current = requestAnimationFrame(() => {
         frame.current = 0;
         const now = drag.current;
-        if (now) now.el.style.transform = shiftOf(now.h, now.px);
+        if (now) hold(now.v, now.px);
       });
     }
   }
 
-  function endDrag(e: ReactPointerEvent<HTMLButtonElement>, cancel = false) {
+  function endDrag(e: ReactPointerEvent<HTMLButtonElement>) {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointerId) return;
     drag.current = null;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
-    const steps = cancel || !d.moving ? 0 : Math.round(d.px / d.cell);
-    if (steps) {
-      // The car's cell changes now (React moves its left/top); the transform keeps it
-      // under the finger and then eases it onto the cell
-      flushSync(() => play(d.v, d.from + steps));
-      settle(d.el, d.h, d.px - steps * d.cell);
-    } else {
-      settle(d.el, d.h, d.px);
-    }
+    delete d.el.dataset.drag;
+    // The last finger position, even if its frame hadn't been drawn yet
+    hold(d.v, d.px);
+    // Let go between cells: it goes to the nearest one. A cancelled touch counts too: the car
+    // is never pulled back to where it started.
+    const steps = Math.round(d.px / d.cell);
+    if (steps) play(d.v, d.from + steps); // the layout effect eases it onto the new cell
+    else snap(d.v, d.px);
   }
 
   function onKey(e: ReactKeyboardEvent<HTMLButtonElement>, i: number) {
@@ -355,8 +397,8 @@ export default function Unblock({ puzzle, storageKey, busy, timer, rejected, dev
         onPointerDown: (e) => startDrag(e, i),
         onPointerMove: moveDrag,
         onPointerUp: (e) => endDrag(e),
-        onPointerCancel: (e) => endDrag(e, true),
-        onLostPointerCapture: (e) => endDrag(e, true),
+        onPointerCancel: endDrag,
+        onLostPointerCapture: endDrag,
         onKeyDown: (e) => onKey(e, i),
         "aria-keyshortcuts": "ArrowLeft ArrowRight ArrowUp ArrowDown",
       })} />

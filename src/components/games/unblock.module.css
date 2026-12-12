@@ -151,8 +151,11 @@
   border-radius: 6px;
   background: none;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   cursor: grab;
-  transition: left 0.14s ease-out, top 0.14s ease-out;
+  /* No CSS transition: the drag and the 120 ms snap are drawn frame by frame (Unblock.tsx) */
+  will-change: transform;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -169,7 +172,6 @@
 .vehicle[data-drag] {
   z-index: 2;
   cursor: grabbing;
-  transition: none;
   filter: drop-shadow(0 6px 8px rgba(3, 8, 22, 0.65));
 }
 
@@ -230,7 +232,6 @@ span.vehicle {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vehicle,
   .vehicle[data-out] {
     transition: none;
   }

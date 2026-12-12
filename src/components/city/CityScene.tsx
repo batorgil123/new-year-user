@@ -1,22 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CityEngine, type BuildingId } from "./cityEngine";
+import { CityEngine, type BuildingId, type CityPick } from "./cityEngine";
 import CityFallback from "./CityFallback";
 
 type Props = {
-  selected: BuildingId | null;
+  selected: CityPick | null;
   night: boolean;
   midnightKey: number;
   interactive: boolean;
+  showStart: number;
   newYear: number;
   labels: Record<BuildingId, string>;
-  onSelect: (id: BuildingId | null) => void;
+  onSelect: (id: CityPick | null) => void;
   className?: string;
 };
 
 // next/dynamic (ssr: false)-оор ачаална — зөвхөн browser-т ажиллана
-export default function CityScene({ selected, night, midnightKey, interactive, newYear, labels, onSelect, className }: Props) {
+export default function CityScene({ selected, night, midnightKey, interactive, showStart, newYear, labels, onSelect, className }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<CityEngine | null>(null);
   const select = useRef(onSelect);
@@ -30,7 +31,7 @@ export default function CityScene({ selected, night, midnightKey, interactive, n
     if (!supported || !host.current) return;
     let e: CityEngine;
     try {
-      e = new CityEngine(host.current, { newYear, onSelect: (id) => select.current(id) });
+      e = new CityEngine(host.current, { showStart, newYear, onSelect: (id) => select.current(id) });
     } catch {
       queueMicrotask(() => setSupported(false));
       return;
@@ -41,7 +42,7 @@ export default function CityScene({ selected, night, midnightKey, interactive, n
     e.setInteractive(latest.current.interactive);
     engine.current = e;
     return () => { e.dispose(); engine.current = null; };
-  }, [supported, newYear]);
+  }, [supported, showStart, newYear]);
 
   useEffect(() => { engine.current?.setNight(night); }, [night, supported]);
   useEffect(() => { engine.current?.focus(selected); }, [selected, supported]);

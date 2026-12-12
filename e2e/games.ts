@@ -73,83 +73,33 @@ export const PLAY: Record<Game, Play> = {
   },
 
   /**
-   * Turn each tray domino by tapping it, then drag it onto its two cells, alternating mouse and
-   * finger (real touch events through CDP, as a phone sends them). Before that, one domino is
-   * dropped, tapped on the board and dragged back off to the tray. The board submits once
-   * every rule holds.
+   * Three runs. With "show answer" on, the DEV bot runs to about 60, 140 and 40 m; without it,
+   * each run starts and ends at the first obstacle. After each run the distance the browser ran
+   * must be the one the server got from replaying the inputs.
    */
-  async dominoes(page, player) {
-    const { screen, solution, at } = await startMini(page, player);
-    const placements = solution.placements as { domino: number; a: number; b: number }[];
-    const { data } = await player.get<{ data: { cells: [number, number][]; dominoes: [number, number][] } }>("/games/mini/state");
-    const cdp = await page.context().newCDPSession(page);
-    const centre = async (target: Locator) => {
-      const box = (await target.boundingBox())!;
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
-    };
-    const cellAt = (i: number) => screen.locator(`[data-cell="${i}"]`);
-    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, touch: boolean) => {
-      const steps = 8;
-      const at = (k: number) => ({ x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps });
-      if (!touch) {
-        await page.mouse.move(from.x, from.y);
-        await page.mouse.down();
-        for (let k = 1; k <= steps; k++) await page.mouse.move(at(k).x, at(k).y);
-        await page.mouse.up();
-        return;
-      }
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-      for (let k = 1; k <= steps; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [at(k)] });
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    };
-    // 0 → right, 1 → down, 2 → left, 3 → up; the held half lands on the cell under the pointer
-    const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-    const heldHalf = (box: { x: number; y: number; width: number; height: number }, dir: number) => {
-      const [dr, dc] = DIRS[dir];
-      return { x: box.x + box.width / 2 - (dc * box.width) / 4, y: box.y + box.height / 2 - (dr * box.height) / 4 };
-    };
-
-    // Drop the first domino lying flat, tap it on the board (it turns), drag it off: back in the tray
-    const first = placements[0];
-    // Any cell with a neighbour on its right
-    const free = data.cells.findIndex(([r, c]) => data.cells.some(([r2, c2]) => r2 === r && c2 === c + 1));
-    const trayItem = (d: number) => screen.locator(`[data-domino="${d}"]`);
-    const startBox = (await centre(trayItem(first.domino))).box;
-    await drag(heldHalf(startBox, 0), await centre(cellAt(free)), false);
-    const placed = screen.locator("[class*=placed]");
-    await expect(placed).toHaveCount(1);
-    await expect(placed.locator("[data-dir]")).toHaveAttribute("data-dir", "0");
-    const flat = (await placed.boundingBox())!;
-    await placed.click({ position: { x: flat.width / 4, y: flat.height / 2 } });
-    await expect(placed.locator("[data-dir]")).not.toHaveAttribute("data-dir", "0");
-    const hint = (await screen.locator("[class*=hint]").boundingBox())!;
-    await drag(await centre(placed), { x: hint.x + hint.width / 2, y: hint.y + hint.height / 2 }, true);
-    await expect(placed).toHaveCount(0);
-    await expect(trayItem(first.domino)).toBeVisible();
-
-    await pause(page, at);
-    for (const [n, p] of placements.entries()) {
-      const [ra, ca] = data.cells[p.a];
-      const [rb, cb] = data.cells[p.b];
-      const dir = cb === ca + 1 ? 0 : rb === ra + 1 ? 1 : cb === ca - 1 ? 2 : 3;
-      const item = trayItem(p.domino);
-      // A tray domino turns in its slot (a CSS turn); a sent-back one keeps its last turn
-      const current = Number(await item.getAttribute("data-turn"));
-      for (let k = 0; k < (dir - current + 4) % 4; k++) await item.click();
-      await expect(item).toHaveAttribute("data-turn", String(dir));
-      await page.waitForTimeout(200); // the 150 ms turn, so the box below is the final one
-      const from = heldHalf((await item.boundingBox())!, dir);
-      const to = await centre(cellAt(p.a));
-      if (n < placements.length - 1) await drag(from, to, n % 2 === 1);
-      else {
-        const [res] = await Promise.all([page.waitForResponse(isCall("/games/mini/submit")), drag(from, to, n % 2 === 1)]);
-        expect(res.status(), await res.text()).toBeLessThan(300);
-      }
+  async snowrun(page, player) {
+    const { screen } = await startMini(page, player);
+    await page.evaluate(() => sessionStorage.setItem("mcstnSnowRunStops", "60,140,40"));
+    const field = screen.locator("[data-m]");
+    for (let k = 1; k <= 3; k++) {
+      await expect(screen.getByText("Дарж эхлүүл")).toBeVisible();
+      await screen.getByText("Дарж эхлүүл").click();
+      const over = screen.getByRole("status").filter({ hasText: /Мөргөчихлөө|Барианд/ });
+      await expect(over).toBeVisible({ timeout: 120_000 });
+      // The browser's distance (its own simulation) = the server's replay
+      const ran = Number(await field.getAttribute("data-m"));
+      await expect(over).toContainText(`${ran} м`);
+      await expect(screen.getByText(/Сервер гүйлтийг дахин тооцоод|хүлээн авсангүй/)).toHaveCount(0);
+      const runs = (await player.get<{ progress: { runs: { m: number; rejected?: string }[] } }>("/games/mini/state")).progress.runs;
+      expect(runs[k - 1]).toMatchObject({ m: ran });
+      expect(runs[k - 1].rejected).toBeUndefined();
+      if (k < 3) await screen.getByRole("button", { name: `${k + 1}-р гүйлтийг эхлүүлэх` }).click();
     }
+    await screen.getByRole("button", { name: "Дүнгээ харах" }).click();
+    await expect(screen.locator("[data-results]")).toBeVisible();
     return resultScore(screen);
   },
 
-  /** One wrong guess (2 + 2 words from two groups), then the 4 groups tile by tile. */
   async connections(page, player) {
     const { screen, solution, at } = await startMini(page, player);
     const groups = solution.groups as { words: string[] }[];
@@ -167,17 +117,30 @@ export const PLAY: Record<Game, Play> = {
   },
 
   /** A wrong word typed on the on-screen keyboard, then the right one: solved in 2. */
-  async wordguess(page, player) {
-    const { screen, solution, at } = await startMini(page, player);
-    const word = String(solution.word);
-    const wrong = word === "БАЯРТ" ? "САРАН" : "БАЯРТ";
-    const type = async (w: string) => {
-      for (const c of w) await textButton(screen, c).click();
-      return act(page, screen.getByRole("button", { name: "Илгээх" }));
-    };
-    await type(wrong);
-    await pause(page, at);
-    await type(word);
+  /**
+   * One 30 s round. With "show answer" on, the DEV bot taps every snowman; without it the
+   * test taps whatever snowman it sees up. Either way the count on screen must be the one
+   * the server got from replaying the taps.
+   */
+  async whack(page, player) {
+    const { screen } = await startMini(page, player);
+    const auto = await screen.getByText(/DEV: бот цохиж/).isVisible();
+    await screen.getByRole("button", { name: "Эхлэх", exact: true }).click();
+    const over = screen.getByText("Цаг дууслаа!");
+    if (!auto) {
+      const until = Date.now() + 40_000;
+      while (!(await over.isVisible()) && Date.now() < until) {
+        const up = screen.locator("[data-hole][aria-label*='цасан хүн']");
+        for (let i = await up.count() - 1; i >= 0; i--) await up.nth(i).click({ timeout: 300 }).catch(() => undefined);
+        await page.waitForTimeout(60);
+      }
+    }
+    await expect(over).toBeVisible({ timeout: 45_000 });
+    const earned = Number(await screen.locator("[data-earned]").getAttribute("data-earned"));
+    const { progress } = await player.get<{ progress: { round: { earned: number; rejected?: string } } }>("/games/mini/state");
+    expect(progress.round).toMatchObject({ earned });
+    expect(progress.round.rejected).toBeUndefined();
+    await screen.getByRole("button", { name: "Дүнгээ харах" }).click();
     return resultScore(screen);
   },
 
@@ -250,7 +213,7 @@ async function steerTo(page: Page, canvas: Locator, lane: number) {
 }
 
 /**
- * How-to → avatar pick → the race. Before each answer gate the boat steers into the right lane,
+ * How-to → the race (one rower, Өвлийн өвгөн, with the player's name under the boat). Before each answer gate the boat steers into the right lane,
  * or one lane over when `right(i)` is false (that crash ends the run). `onGate` runs while each
  * question shows and once its gate is decided (the screenshot run uses it).
  */
@@ -258,9 +221,9 @@ export async function rowBoat(page: Page, player: Player, right: (i: number) => 
   onGate?: (i: number, when: "question" | "result") => Promise<void>) {
   const screen = miniScreen(page);
   await expect(screen.getByText("Хэрхэн тоглох вэ?")).toBeVisible();
-  await screen.getByRole("button", { name: "Дараах" }).click();
-  await expect(screen.getByRole("radiogroup", { name: "Сэлүүрчнээ сонго" })).toBeVisible();
-  await act(page, screen.getByRole("button", { name: "Завиндаа суух" }), "/games/mini/start");
+  // No avatar pick any more: straight from the how-to into the race
+  await expect(screen.getByRole("radiogroup")).toHaveCount(0);
+  await act(page, screen.getByRole("button", { name: "Ойлголоо, эхлэх" }), "/games/mini/start");
   const { devSolution } = await player.get<{ devSolution: { lanes: number[] } }>("/games/mini/state", true);
   player.solution = devSolution;
 
@@ -285,9 +248,10 @@ export async function rowBoat(page: Page, player: Player, right: (i: number) => 
 export const EXPECTED: Record<Game, (score: number) => void> = {
   // 2 right answers: 200 each + speed bonus; the wrong one is 0
   trivia: (s) => expect(s).toBeGreaterThanOrEqual(400 + 200),
-  dominoes: (s) => expect(s).toBe(1000), // under 2 minutes
+  // The bot's best run is about 140 m: 1000 × √(m ÷ 2000) ≈ 265
+  snowrun: (s) => { expect(s).toBeGreaterThanOrEqual(240); expect(s).toBeLessThanOrEqual(300); },
   connections: (s) => expect(s).toBe(900), // 600 + 3 unused mistakes × 100
-  wordguess: (s) => expect(s).toBe(950), // 600 + 350 for 2 guesses
+  whack: (s) => expect(s).toBe(1000), // the bot hits every snowman, no gift
   unblock: (s) => expect(s).toBe(1000), // the shortest solution: full move bonus
   // 7 gates: 100 each + up to 40 for aim, + 20 for the finish
   boat: (s) => { expect(s).toBeGreaterThanOrEqual(720); expect(s).toBeLessThanOrEqual(1000); },

@@ -9,11 +9,11 @@ const TESTERS = (process.env.E2E_TESTERS ?? "1,2,3,4").split(",").map((s) => s.t
 
 export const SCHEDULE = [
   { day: "2026-12-14", game: "trivia" },
-  { day: "2026-12-15", game: "dominoes" },
+  { day: "2026-12-15", game: "snowrun" },
   { day: "2026-12-16", game: "trivia" },
   { day: "2026-12-17", game: "unblock" },
   { day: "2026-12-18", game: "trivia" },
-  { day: "2026-12-19", game: "wordguess" },
+  { day: "2026-12-19", game: "whack" },
   { day: "2026-12-20", game: "trivia" },
   { day: "2026-12-21", game: "boat" },
   { day: "2026-12-22", game: "trivia" },
@@ -24,11 +24,11 @@ export type Game = (typeof SCHEDULE)[number]["game"];
 
 export const GAME_NAMES: Record<Game, string> = {
   trivia: "Өнөөдрийн асуулт",
-  dominoes: "Цасан домино",
+  snowrun: "Цасан гүйлт",
   connections: "Холбоос",
-  wordguess: "Үг таах",
+  whack: "Цасан хүн цохих",
   unblock: "Машиныг гарга",
-  boat: "Завиар уралдаан",
+  boat: "Завь ба бодлого",
 };
 
 /** Noon in Ulaanbaatar on a game day (well inside the day, before the 15:00 close on the 24th). */
@@ -79,9 +79,18 @@ export class Player {
   }
 }
 
+/** Local test password for the seeded test accounts (4–8 characters, set on first use) */
+const TEST_PASSWORD = process.env.E2E_TEST_PASSWORD ?? "e2e-pass";
+
+/**
+ * Signs a seeded test account in the normal way; its token unlocks the DEV tools (isTest).
+ * The first run sets the password. Needs `dev.local` in the backend's ALLOWED_EMAIL_DOMAINS.
+ */
 export async function devLogin(request: APIRequestContext, email: string): Promise<Session> {
-  const res = await request.post(`${API}/games/dev/login`, { data: { email } });
-  expect(res.ok(), `dev login ${email}: ${res.status()} (is the backend in DEV_MODE and seed:dev done?)`).toBe(true);
+  const data = { email, password: TEST_PASSWORD };
+  let res = await request.post(`${API}/auth/login`, { data });
+  if (res.status() === 401) res = await request.post(`${API}/auth/register`, { data });
+  expect(res.ok(), `test login ${email}: ${res.status()} ${await res.text()} (seed:dev done? dev.local in ALLOWED_EMAIL_DOMAINS?)`).toBe(true);
   return (await res.json()) as Session;
 }
 
@@ -106,13 +115,13 @@ export async function openCity(page: Page, player: Player, opts: { showAnswer: b
   await expect(page.getByRole("navigation", { name: "Баярын хот" })).toBeVisible();
 }
 
-/** The game card (home sheet, or the games section once open), after it loaded the day. */
-export const dayCard = (page: Page) => page.locator("section[aria-label='Өдрийн тоглоом']");
+/** The game card (in the games section; the home sheet opens on the tower now), after it loaded the day. */
+export const dayCard = (page: Page) => page.locator("section[aria-label='Өдрийн challenge']");
 
-/** Opens the games section (Тоглоом) from the tab bar, on one of its two tabs. */
-export async function openGames(page: Page, tab: "Өнөөдрийн тоглоом" | "Онооны самбар" = "Өнөөдрийн тоглоом") {
-  await page.getByRole("navigation").getByRole("button", { name: "Тоглоом" }).click();
-  await page.getByRole("button", { name: "Тоглоом нээх" }).click();
+/** Opens the games section (Challenge) from the tab bar, on one of its two tabs. */
+export async function openGames(page: Page, tab: "Өнөөдрийн challenge" | "Онооны самбар" = "Өнөөдрийн challenge") {
+  await page.getByRole("navigation").getByRole("button", { name: "Challenge" }).click();
+  await page.getByRole("button", { name: "Өрсөлдөх" }).click();
   await page.getByRole("tab", { name: tab }).click();
   await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
 }

@@ -9,7 +9,7 @@
   gap: 6px;
 }
 
-/* Group colours follow the difficulty level, like the domino region tints */
+/* Group colours follow the difficulty level */
 .group {
   --tone: 232, 181, 74;
   display: grid;

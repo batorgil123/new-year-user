@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { PLAY } from "./games";
-import { GAME_NAMES, SCHEDULE, dayCard, expect, isApi, noon, openCity, test, type Game } from "./support";
+import { GAME_NAMES, SCHEDULE, dayCard, expect, isApi, noon, openCity, openGames, test, type Game } from "./support";
 
 // GAMES_SPEC §12 step 8: no answers or solutions in browser network responses before they're
 // answered. Every game day is played with "show answer" OFF while every API response the page
@@ -24,7 +24,7 @@ function record(page: Page) {
 }
 
 /** Keys that must never reach a browser with "show answer" off. */
-const SECRET_KEYS = /"(devSolution|devAnswerSlot|solution|answerIndex|answer_index|path|placements)"\s*:/;
+const SECRET_KEYS = /"(devSolution|devAnswerSlot|solution|answerIndex|answer_index|path)"\s*:/;
 
 type Body = Record<string, unknown> & { phase?: string };
 const states = (seen: Seen[], path: string) =>
@@ -45,14 +45,16 @@ const CHECK: Record<Game, (seen: Seen[], answer: Record<string, unknown>) => voi
     expect(all.filter((s) => s.question).length, "saw open questions").toBeGreaterThanOrEqual(3);
   },
 
-  dominoes(seen, answer) {
-    const placements = answer.placements as { a: number; b: number }[];
+  snowrun(seen) {
+    let sawPlaying = false;
     for (const s of states(seen, "/games/mini/")) {
-      if (s.phase === "done") continue;
-      const body = JSON.stringify(s);
-      expect(s.submission).toBeUndefined();
-      for (const p of placements) expect(body, "a domino's place before submitting").not.toContain(`"a":${p.a},"b":${p.b}`);
+      if (s.phase !== "playing") continue;
+      sawPlaying = true;
+      // The course is public (it scrolls past anyway); nothing else rides along
+      expect(Object.keys(s.data as object).sort()).toEqual(["course", "dayMm", "finishMm"]);
+      expect(Object.keys(s.progress as object).sort()).toEqual(["best", "left", "runs", "score"]);
     }
+    expect(sawPlaying).toBe(true);
   },
 
   connections(seen, answer) {
@@ -68,17 +70,16 @@ const CHECK: Record<Game, (seen: Seen[], answer: Record<string, unknown>) => voi
     expect(sawDone).toBe(true);
   },
 
-  wordguess(seen, answer) {
-    const word = String(answer.word);
-    // No hint at all: the word is guessed from the colours alone
-    for (const s of seen) expect(s.body, `${s.url} has a hint`).not.toMatch(/"hint"\s*:/);
-    let shownAtEnd = false;
+  whack(seen) {
+    let sawPlaying = false;
     for (const s of states(seen, "/games/mini/")) {
-      if (s.phase === "done") shownAtEnd ||= JSON.stringify(s).includes(word);
-      else expect(JSON.stringify(s), "the word before the game is over").not.toContain(word);
+      if (s.phase !== "playing") continue;
+      sawPlaying = true;
+      // The pop-ups are public (they show anyway); the round only once it's counted
+      expect(Object.keys(s.data as object).sort()).toEqual(["max", "pops", "roundMs"]);
+      expect((s.progress as { round: unknown }).round).toBeNull();
     }
-    // The check can see the word: it is sent once the game is over
-    expect(shownAtEnd).toBe(true);
+    expect(sawPlaying).toBe(true);
   },
 
   unblock(seen) {
@@ -115,6 +116,7 @@ test.describe("no answers in browser network responses", () => {
       await player.reset(day);
       const responses = record(page);
       await openCity(page, player, { showAnswer: false });
+      await openGames(page);
       await dayCard(page).getByRole("button", { name: "Тоглож эхлэх" }).click();
 
       await PLAY[game](page, player, day);

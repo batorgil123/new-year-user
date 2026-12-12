@@ -5,7 +5,7 @@ import { recapData } from "@/components/portal/profile";
 import { useSession } from "@/components/portal/SessionProvider";
 import Wrapped from "@/components/portal/Wrapped";
 
-// Previously on MCSTechNight (Хотын ордон): таван улирлын тойм, хотын дээр гарах dialog
+// 2026 оны тойм (Хүүхдийн ордон): хотын дээр гарах dialog
 export default function RecapPage() {
   const { profile, table } = useSession();
   const { home } = useCity();
