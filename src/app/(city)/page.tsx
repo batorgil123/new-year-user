@@ -6,17 +6,16 @@ import PixelIcon from "@/components/city/PixelIcon";
 import GameDayCard from "@/components/games/GameDayCard";
 import { useCity } from "@/components/portal/CityShell";
 import { BigCountdown } from "@/components/portal/Countdown";
-import { noBreak, recapData, tenure } from "@/components/portal/profile";
+import { noBreak } from "@/components/portal/profile";
 import { featureById } from "@/components/portal/routes";
 import { useSession } from "@/components/portal/SessionProvider";
-import { OnAir } from "@/components/portal/ShowSet";
 import styles from "@/components/portal/new-year.module.css";
 
 // Нүүр: хот + сонгосон барилгын карт (эсвэл мэндчилгээ, өнөөдрийн тоглоом)
 export default function HomePage() {
   const router = useRouter();
   const { session, profile, preview, table } = useSession();
-  const { selected, sheetCollapsed, closeSheet, restoreSheet, open, go, seconds, onAir } = useCity();
+  const { selected, sheetCollapsed, closeSheet, restoreSheet, open, go, seconds } = useCity();
 
   // Хуучин хуваалцах линк `/?tree=<id>` → `/tree/<id>`
   useEffect(() => {
@@ -38,12 +37,11 @@ export default function HomePage() {
         {feature ? <>
           <div className={styles.sheetHead}>
             <span className={styles.sheetIcon}><PixelIcon name={feature.icon} size={26} /></span>
-            <div><p className={styles.kicker}>{feature.place}</p><h2>{feature.title}</h2></div>
+            <div><h2>{feature.title}</h2></div>
             {closeButton}
           </div>
           <p>{feature.line}</p>
-          {feature.id === "tower" && <><OnAir live={onAir} /><BigCountdown seconds={seconds} /></>}
-          {feature.id === "hall" && <p className={styles.sheetStat}>Ажилласан хугацаа: <b>{tenure(recapData(profile).hiredOn)}</b></p>}
+          {feature.id === "tower" && <BigCountdown seconds={seconds} />}
           {feature.id === "blocks" && table && <p className={styles.sheetStat}>Таны ширээ: <b>#{table}</b></p>}
           <button className={styles.primary} onClick={() => open(feature.id)}>{feature.action}</button>
         </> : <>
