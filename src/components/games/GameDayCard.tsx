@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import PixelIcon from "@/components/city/PixelIcon";
-import { checkin, devChangeEvent, formatNumber, setDevNow, type GameDay } from "@/lib/games";
+import { checkin, devChangeEvent, formatNumber, type GameDay } from "@/lib/games";
 import { dateLabel, gameNames, mn } from "@/locales/mn";
 import portal from "@/components/portal/new-year.module.css";
 import styles from "./games.module.css";
@@ -111,13 +111,6 @@ export default function GameDayCard({ token, onPlay, onOpenAdmin, variant = "ful
         <i aria-hidden="true">{d.status === "locked" ? <PixelIcon name="lock" size={11} /> : d.status === "played" ? "✓" : d.status === "today" ? "●" : "–"}</i>
       </li>)}
     </ol>}
-    {/* ТҮР (тест): өдрөөс үл хамааран бүх өдрийн тоглоомыг шууд тоглох — 14-нөөс өмнө устгана */}
-    {variant === "full" && <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-      {gameDay.calendar.map((d) => <button key={d.day} className={portal.secondary}
-        onClick={() => { setDevNow(`${d.day}T12:00:00+08:00`); onPlay(d.game); }}>
-        {Number(d.day.slice(8))} · {gameNames[d.game]}
-      </button>)}
-    </div>}
     {variant === "full" && gameDay.me.organizer && onOpenAdmin && <button className={portal.secondary} onClick={onOpenAdmin}>{mn.admin.open}</button>}
   </section>;
 }

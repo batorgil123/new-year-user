@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PixelIcon from "@/components/city/PixelIcon";
 import { Applause } from "@/components/portal/ShowSet";
 import {
-  formatNumber, refreshGames, triviaAnswer, triviaNext, triviaStart, triviaState,
+  formatNumber, getDevAnswer, refreshGames, triviaAnswer, triviaNext, triviaStart, triviaState,
   type TriviaAnswered, type TriviaState,
 } from "@/lib/games";
 import { dateLabel, mn } from "@/locales/mn";
@@ -123,7 +123,7 @@ export default function TriviaGame({ token, onClose, onOpenBoard }: {
     </div>
     <div className={styles.timerBar} aria-hidden="true"><i style={{ transform: `scaleX(${msLeft / 20_000})` }} /></div>
     <h2 className={styles.question}>{q.text}</h2>
-    <Choices options={q.options} disabled={busy || msLeft <= 0} answerSlot={q.devAnswerSlot}
+    <Choices options={q.options} disabled={busy || msLeft <= 0} answerSlot={getDevAnswer() ? q.devAnswerSlot : undefined}
       onPick={(slot) => void run(() => triviaAnswer(token, q.position, slot))} />
   </section>;
 

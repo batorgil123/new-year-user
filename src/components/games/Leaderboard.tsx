@@ -13,7 +13,6 @@ const PRIZE_PLACES = 50;
 function useBoard(token: string) {
   const [board, setBoard] = useState<Board | null>(null);
   const [failed, setFailed] = useState(false);
-  const [live, setLive] = useState(false);
   const pending = useRef(0);
 
   const load = useCallback(() => {
@@ -22,10 +21,8 @@ function useBoard(token: string) {
 
   useEffect(() => {
     const first = window.setTimeout(load, 0);
-    const poll = window.setInterval(load, 30_000);
+    const poll = window.setInterval(load, 5 * 60_000);
     const stream = new EventSource(boardStreamUrl);
-    stream.onopen = () => setLive(true);
-    stream.onerror = () => setLive(false); // EventSource reconnects by itself
     // Bursts of points (many players at once) become one refetch
     stream.onmessage = () => {
       window.clearTimeout(pending.current);
@@ -38,7 +35,7 @@ function useBoard(token: string) {
     };
   }, [load]);
 
-  return { board, failed, live, load };
+  return { board, failed, load };
 }
 
 const medal = (rank: number | null) => (rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : undefined);
@@ -58,7 +55,7 @@ function Row({ row }: { row: BoardRow }) {
 
 /** The board's content; it lives in the games section's "Онооны самбар" tab. */
 export default function Leaderboard({ token }: { token: string }) {
-  const { board, failed, live, load } = useBoard(token);
+  const { board, failed, load } = useBoard(token);
   const top = board?.rows.filter((r) => r.rank !== null && r.rank <= 3) ?? [];
   const total = board?.prizes.reduce((s, p) => s + (p.to - p.from + 1) * p.amount, 0) ?? 0;
   const me = board?.me;
@@ -66,9 +63,7 @@ export default function Leaderboard({ token }: { token: string }) {
   return <>
         <div className={styles.boardHead}>
           <h2 id="board-title">{board?.final ? t.finalTitle : t.title}</h2>
-          {board && <span className={styles.liveTag} data-live={!board.final && live ? "" : undefined}>
-            {board.final ? t.frozen : t.live}
-          </span>}
+          {board?.final && <span className={styles.liveTag}>{t.frozen}</span>}
         </div>
 
         {failed && !board && <div className={styles.card}>

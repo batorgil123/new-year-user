@@ -42,8 +42,8 @@ export function Sweep() {
 }
 
 // Нүүр: хотын арын дэвсгэр дээр модон торон хажуу самбар, муруй модон тайзны ирмэг, прожектор
-export function StageFrame() {
-  return <div className={styles.frame} aria-hidden="true">
+export function StageFrame({ hasTabs }: { hasTabs: boolean }) {
+  return <div className={styles.frame} data-has-tabs={hasTabs || undefined} aria-hidden="true">
     <i className={styles.spotL} /><i className={styles.spotR} />
     <i className={styles.gridL} /><i className={styles.gridR} />
     <i className={styles.stageEdge} />
